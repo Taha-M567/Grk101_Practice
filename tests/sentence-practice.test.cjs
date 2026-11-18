@@ -127,7 +127,7 @@ test('deponent category is preserved and Translation contains the same selected 
   assert.equal(app.read('display.length'), 84);
 });
 
-test('Test 4 sections contain their own vocabulary, grammar, and practice cards', () => {
+test('Test 4 categories follow the announced test and respect section filters', () => {
   const app = load();
   const allIds = JSON.parse(app.read('JSON.stringify([...allCards,...laterCards].map(c => c.id))'));
   assert.equal(new Set(allIds).size, allIds.length);
@@ -135,24 +135,104 @@ test('Test 4 sections contain their own vocabulary, grammar, and practice cards'
   assert.equal(app.elements.test4.attributes['aria-pressed'], 'true');
   assert.equal(app.elements.test3.attributes['aria-pressed'], 'false');
   assert.deepEqual(app.elements.section.children.map(option => option.value), ['all','7b','8a','8b','9a']);
-  assert.equal(app.read('display.length'), 319);
+  assert.equal(app.read('display.length'), 500);
   assert.equal(app.button(label), undefined);
+  assert.equal(app.button('Deponent verb translations'), undefined);
+  assert.equal(app.button('Middle / deponent verbs'), undefined);
+  assert.equal(app.button('Test 4 practice sentences'), undefined);
   assert.match(app.elements.deckTitle.textContent, /Test 4/);
-  for (const [section, count, grammar] of [['7b',20,'Interrogative / indefinite words'],['8a',10,'Present participles'],['8b',28,'Numbers and expressions of time'],['9a',10,'Present participles']]) {
+  for (const [section, count, category, subcategory] of [
+    ['7b',22,'Sentence grammar','Interrogative / indefinite words'],
+    ['8a',12,'Participle forms','Match participles to nouns'],
+    ['8b',31,'Sentence grammar','Numbers and expressions of time'],
+    ['9a',12,'Participle forms','Endings'],
+  ]) {
     app.elements.section.listeners.change({target: {value: section}});
     assert.ok(app.read('display.every(c => c.section === section)'));
     assert.ok(app.button('Vocabulary'));
-    app.button('Grammar').click();
+    app.button(category).click();
     assert.equal(app.elements.grammarGroup.hidden, false);
-    const subtopic = app.elements.grammarButtons.children.find(button => button.children[0].textContent === grammar);
+    const subtopic = app.elements.grammarButtons.children.find(button => button.children[0].textContent === subcategory);
     subtopic.click();
-    assert.ok(app.read('display.length > 0 && display.every(c => c.topic === "grammar" && c.subtopic === topic)'));
-    app.button('Test 4 practice sentences').click();
+    assert.ok(app.read('display.length > 0 && display.every(c => c.subtopic === topic)'));
+    assert.equal(app.button(category).attributes['aria-pressed'], 'true');
+    app.button('Greek → English').click();
     assert.equal(app.read('display.length'), count);
     assert.ok(app.read('display.every(c => c.section === section && c.subtopic === "practice" && c.back && c.source.includes("(2nd ed.)"))'));
     app.elements.flip.click();
     assert.equal(app.elements.maintext.textContent, app.read('display[index].back'));
   }
+});
+
+test('all ten assigned nouns have full declension and identification practice', () => {
+  const app = load();
+  const cards = JSON.parse(app.read('JSON.stringify(laterCards)'));
+  const nouns = cards.filter(card => card.topic === 'noun');
+  const lemmas = ['χειμών','κύων','κλώψ','ῥήτωρ','πατήρ','μήτηρ','θυγάτηρ','ἀνήρ','χείρ','γυνή'];
+  assert.equal(nouns.length, 100);
+  assert.deepEqual([...new Set(nouns.map(card => card.front.split(' · ')[0]))].sort(), lemmas.sort());
+  for (const lemma of lemmas) {
+    for (const number of ['singular','plural']) {
+      for (const grammaticalCase of ['nominative','genitive','dative','accusative','vocative']) {
+        const matches = nouns.filter(card => card.front === `${lemma} · ${grammaticalCase} ${number}`);
+        assert.equal(matches.length, 1, `${lemma} ${grammaticalCase} ${number}`);
+        const recognition = cards.find(card => card.topic === 'identify' && card.front.endsWith(` ${matches[0].back}.`));
+        assert.ok(recognition, matches[0].back);
+        assert.ok(recognition.back.includes(`${grammaticalCase} ${number}`));
+        assert.match(recognition.back, /^(Masculine|Feminine)/);
+      }
+    }
+  }
+  const answer = front => nouns.find(card => card.front === front).back;
+  assert.equal(answer('κλώψ · genitive plural'), 'κλωπῶν');
+  assert.equal(answer('κλώψ · accusative singular'), 'κλῶπα');
+  assert.equal(answer('ῥήτωρ · vocative singular'), 'ῥῆτορ');
+  assert.equal(answer('ῥήτωρ · genitive plural'), 'ῥητόρων');
+  assert.equal(answer('χείρ · dative plural'), 'χερσί(ν)');
+  assert.equal(answer('γυνή · vocative singular'), 'γύναι');
+  const winter = cards.find(card => card.topic === 'identify' && card.front.endsWith(' χειμών.'));
+  assert.match(winter.back, /nominative singular or vocative singular/);
+  const dog = cards.find(card => card.topic === 'identify' && card.front.endsWith(' κύων.'));
+  assert.match(dog.back, /^Masculine or feminine/);
+  app.elements.test4.click();
+  app.button('Identify noun forms').click();
+  assert.equal(app.read('display.length'), 87);
+  app.elements.flip.click();
+  assert.equal(app.elements.maintext.textContent, winter.back);
+  app.elements.missed.click();
+  app.elements.review.click();
+  assert.equal(app.read('display.length'), 1);
+  app.elements.known.click();
+  assert.equal(app.read('display.length'), 0);
+});
+
+test('participle drills cover both voices, all endings, and noun agreement', () => {
+  const app = load();
+  const cards = JSON.parse(app.read('JSON.stringify(laterCards)'));
+  const endings = cards.filter(card => card.subtopic === 'endings');
+  assert.equal(endings.length, 20);
+  for (const voice of ['active','middle']) {
+    for (const number of ['singular','plural']) {
+      for (const grammaticalCase of ['nominative','genitive','dative','accusative','vocative']) {
+        assert.equal(endings.filter(card => card.front === `Present ${voice} participle endings · ${grammaticalCase} ${number} (m., f., n.)`).length, 1);
+      }
+    }
+  }
+  const agreement = cards.filter(card => card.subtopic === 'agreement');
+  assert.equal(agreement.filter(card => card.source.includes('Exercise 9β,')).length, 10);
+  const answer = (voice, noun) => agreement.find(card => card.front === `Supply the present ${voice} participle of λύω to agree with ${noun}.`).back;
+  assert.equal(answer('active', 'τῷ νεανίᾳ'), 'λύοντι');
+  assert.equal(answer('active', 'ταῖς γυναιξί(ν)'), 'λυούσαις');
+  assert.equal(answer('active', 'τοῖς ἔργοις'), 'λύουσι(ν)');
+  assert.equal(answer('active', 'ὦ νεανία'), 'λύων');
+  assert.equal(answer('middle', 'τῇ γυναικί'), 'λυομένῃ');
+  assert.equal(answer('middle', 'τῶν ἔργων'), 'λυομένων');
+  assert.equal(answer('middle', 'ὦ νεανία'), 'λυόμενε');
+  assert.equal(answer('middle', 'τοὺς νεανίας'), 'λυομένους');
+  assert.equal(new Set(agreement.map(card => card.front)).size, agreement.length);
+  assert.equal(cards.filter(card => card.topic === 'vocab').length, 71);
+  assert.ok(cards.every(card => card.subtopic !== 'deponent'));
+  assert.ok(!cards.some(card => card.front.startsWith('σώφρων ·')));
 });
 
 test('switching tests resets filters and keeps saved ratings in the right review queue', () => {
