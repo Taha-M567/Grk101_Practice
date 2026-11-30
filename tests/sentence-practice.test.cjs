@@ -258,99 +258,153 @@ test('switching tests resets filters and keeps saved ratings in the right review
   assert.equal(reopened.read('ratings.c004'), true);
 });
 
-test('Test 5 covers 9b through 10b vocabulary, nouns, futures, and Greek-to-English exercises', () => {
+test('Test 5 future prompts reproduce every entry in the instructor handout', () => {
+  const app = load();
+  const cards = JSON.parse(app.read('JSON.stringify(test5Cards)'));
+  const futures = cards.filter(card => card.topic === 'future');
+  // Transcribed from References/Future Verb Forms.pdf, in printed order.
+  const expected = `ἀποκρίνομαι|ἀποκρινοῦμαι
+ἀποκτείνω|ἀποκτενῶ
+ἀφικνέομαι|ἀφίξομαι
+αἴρω|ἀρῶ
+ἀκούω|ἀκούσομαι
+βαδίζω|βαδιοῦμαι
+βαίνω|βήσομαι
+βάλλω|βαλῶ
+βλέπω|βλέψομαι
+βοάω|βοήσομαι
+γιγνώσκω|γνώσομαι
+γίγνομαι|γενήσομαι
+γράφω|γράψω
+δέχομαι|δέξομαι
+διώκω|διώξομαι
+ἐγείρω|ἐγερῶ
+ἐθέλω|ἐθελήσω
+εἰμί|ἔσομαι (ἔσται)
+ἔρχομαι|εἶμι
+ἐλαύνω|ἐλῶ, ἐλᾷ, ἐλᾷς
+ἔχω|ἕξω (to have) or σχήσω (to get)
+εὑρίσκω|εὑρήσω
+ἡγέομαι|ἡγήσομαι
+θαυμάζω|θαυμάσομαι
+θεάομαι|θεάσομαι
+καλέω|καλῶ or καλέσω
+κάμνω|καμοῦμαι
+κομίζω|κομιῶ
+λέγω|λέξω
+(κατα-) λείπω|λείψω
+λύω|λύσω
+μάχομαι|μαχοῦμαι
+μένω|μενῶ
+νικάω|νικήσω
+ὁράω|ὄψομαι
+παρασκευάζω|παρασκευάσω
+πάσχω|πείσομαι
+πάττω|πάσω
+πείθω|πείσω
+πέμπω|πέμψω
+πίνω|πίομαι
+πίπτω|πεσοῦμαι
+πλέω|πλεύσομαι
+σπεύδω|σπεύσω
+τιμάω|τιμήσω
+τρέπω|τρέψω
+τρέχω|δραμοῦμαι
+τύπτω|τυπτήσω
+(ἀπο-)φεύγω|φεύξομαι
+φιλέω|φιλήσω
+φυλάττω|φυλάξω`.split('\n').map(line => line.split('|'));
+  assert.equal(expected.length, 51);
+  assert.deepEqual(futures.map(card => [card.front,card.back]), expected);
+  futures.forEach((card,index) => {
+    assert.equal(card.source, `Future Verb Forms.pdf · p. ${index < 24 ? 1 : 2}, entry ${index < 24 ? index + 1 : index - 23}`);
+  });
+  assert.match(futures.find(card => card.front === 'ἐλαύνω').note, /first, third, second singular/);
+  assert.match(futures.find(card => card.front === 'ἀκούω').note, /deponent \(D\)/);
+  assert.match(futures.find(card => card.front === '(κατα-) λείπω').note, /καταλείψω/);
+  assert.match(futures.find(card => card.front === '(ἀπο-)φεύγω').note, /ἀποφεύξομαι/);
+  app.elements.test5.click();
+  assert.deepEqual(app.elements.topicButtons.children.map(button => button.children[0].textContent), ['All material','Vocabulary','Future verb forms','Greek → English']);
+  app.button('Future verb forms').click();
+  assert.equal(app.read('display.length'), 51);
+  assert.equal(app.elements.grammarGroup.hidden, true);
+});
+
+test('Test 5 translation practice follows the assigned homework and chapter readings', () => {
   const app = load();
   const cards = JSON.parse(app.read('JSON.stringify(test5Cards)'));
   const allIds = JSON.parse(app.read('JSON.stringify(Object.values(decks).flatMap(deck => deck.cards).map(card => card.id))'));
-  assert.equal(cards.length, 412);
   assert.equal(new Set(allIds).size, allIds.length);
-  assert.deepEqual([...new Set(cards.map(card => card.section))].sort(), ['10a','10b','9b']);
-  assert.equal(cards.filter(card => card.topic === 'vocab').length, 40);
-  assert.equal(cards.filter(card => card.topic === 'noun').length, 60);
-  const nouns = ['γέρων','πόλις','ἄστυ','βασιλεύς','ναῦς','βοῦς'];
-  for (const lemma of nouns) {
-    for (const number of ['singular','plural']) {
-      for (const grammaticalCase of ['nominative','genitive','dative','accusative','vocative']) {
-        assert.equal(cards.filter(card => card.topic === 'noun' && card.front === `${lemma} · ${grammaticalCase} ${number}`).length, 1);
-      }
-    }
+  assert.equal(cards.length, 205);
+  assert.deepEqual([...new Set(cards.map(card => card.topic))].sort(), ['future','translation','vocab']);
+  for (const [section,count] of [['9b',17],['10a',7],['10b',16]]) {
+    assert.equal(cards.filter(card => card.section === section && card.topic === 'vocab').length, count);
   }
-  const answer = front => cards.find(card => card.front === front)?.back;
-  assert.equal(answer('πόλις · genitive singular'), 'πόλεως');
-  assert.equal(answer('γέρων · dative plural'), 'γέρουσι(ν)');
-  assert.equal(answer('βασιλεύς · accusative singular'), 'βασιλέα');
-  assert.equal(answer('ναῦς · dative singular'), 'νηΐ');
-  assert.equal(answer('ἄστυ · nominative plural'), 'ἄστη');
-  assert.match(answer('Identify the case, gender, and number of ναῦς.'), /nominative singular or accusative plural/);
-  assert.equal(answer('λύω · future active indicative, 3rd plural'), 'λύσουσι(ν)');
-  assert.equal(answer('λύω · future middle indicative, 1st plural'), 'λυσόμεθα');
-  assert.equal(answer('κομίζω · future middle indicative, 1st plural'), 'κομιούμεθα');
-  assert.equal(answer('μένω · future active indicative, 3rd plural'), 'μενοῦσι(ν)');
-  assert.equal(answer('φιλεῖτε · give the corresponding future'), 'φιλήσετε');
-  assert.equal(answer('βλέπουσα · give the corresponding future'), 'βλεψομένη');
-  assert.match(answer('εἶμι · indicative, 1st plural'), /^ἴμεν/);
-  assert.match(answer('εἰμί · future middle-form indicative, 3rd singular'), /^ἔσται/);
-  assert.equal(answer('λύω · future active participle, dative plural (m., f., n.)'), 'λύσουσι(ν), λυσούσαις, λύσουσι(ν)');
-  const translations = cards.filter(card => card.topic === 'translation');
-  assert.equal(translations.length, 70);
+  const homework = cards.filter(card => card.subtopic === 'homework');
+  assert.equal(homework.length, 28);
+  for (const [exercise,count] of [['9ζ',5],['10θ',10],['10κ',5],['10λ',8]]) {
+    const matching = homework.filter(card => card.source.includes(`Exercise ${exercise},`));
+    assert.deepEqual(matching.map(card => Number(card.source.split(', ')[1])).sort((a,b) => a-b), Array.from({length:count}, (_,i) => i+1));
+  }
+  assert.equal(cards.filter(card => card.subtopic === 'phrases' && card.source.includes('Exercise 9ε,')).length, 14);
+  assert.ok(!cards.some(card => /Exercise (?:9η|10δ|10η|10ι),/.test(card.source)));
+  const readings = cards.filter(card => card.subtopic === 'reading');
+  assert.equal(readings.length, 72);
+  for (const [section,pages] of [['9b',[142,143,144]],['10a',[157]],['10b',[165,166]]]) {
+    const actualPages = [...new Set(readings.filter(card => card.section === section).map(card => Number(card.source.match(/p\. (\d+)/)[1])))].sort((a,b) => a-b);
+    assert.deepEqual(actualPages, pages);
+  }
   for (const card of cards) {
     assert.ok(card.front && card.back && card.source);
     assert.doesNotMatch(card.front + card.back, /undefined|�/);
   }
-  for (const card of translations) {
+  for (const card of cards.filter(card => card.topic === 'translation')) {
     assert.match(card.front, /[\u0370-\u03ff\u1f00-\u1fff]/u);
     assert.doesNotMatch(card.back, /[\u0370-\u03ff\u1f00-\u1fff]/u);
     assert.match(card.source, /\(2nd ed\.\)$/);
   }
-  for (const [exercise,count] of [['9ζ',5],['9η',13],['10δ',10],['10η',8],['10θ',10],['10ι',5],['10κ',5],['10λ',8]]) {
-    assert.equal(translations.filter(card => card.source.includes(`Exercise ${exercise},`)).length, count, exercise);
-  }
+  assert.equal(new Set(cards.filter(card => card.topic === 'translation').map(card => card.front)).size, 114);
 });
 
-test('Test 5 filters and future subcategories preserve ratings across all three tests', () => {
-  const saved = {'athenaze-test3-comprehensive-v2': JSON.stringify({c004:true, 't4-7b-v1':false})};
+test('Test 5 chapter and translation filters preserve retained ratings across all three tests', () => {
+  const saved = {'athenaze-test3-comprehensive-v2': JSON.stringify({c004:true, 't4-7b-v1':false, 't5-10b-contractfuture-11':true, 't5-9b-9ζ-1':false})};
   const app = load(saved);
+  const chooseSubtopic = (application,label) => application.elements.grammarButtons.children.find(button => button.children[0].textContent === label).click();
   app.elements.test5.click();
   assert.deepEqual(app.elements.section.children.map(option => option.value), ['all','9b','10a','10b']);
+  assert.equal(app.read('ratings["t5-10b-contractfuture-11"]'), true);
   assert.equal(app.elements.test5.attributes['aria-pressed'], 'true');
-  assert.equal(app.elements.test4.attributes['aria-pressed'], 'false');
   assert.match(app.elements.deckTitle.textContent, /Test 5/);
-  assert.match(app.elements.eyebrow.textContent, /December 7/);
-  const chooseSubtopic = (application,label) => application.elements.grammarButtons.children.find(button => button.children[0].textContent === label).click();
-  for (const [section,count,category,subcategory] of [
-    ['9b',20,'Grammar','Genitive case'],
-    ['10a',12,'Future verb forms','Present → future'],
-    ['10b',38,'Future verb forms','εἶμι and compounds'],
+  for (const [section,total,subcategory,count] of [
+    ['9b',48,'Homework sentences',5],
+    ['10a',11,'Assigned readings',11],
+    ['10b',55,'Homework sentences',23],
   ]) {
     app.elements.section.listeners.change({target: {value:section}});
-    app.button(category).click();
-    chooseSubtopic(app,subcategory);
-    assert.ok(app.read('display.length > 0 && display.every(card => card.section === section && card.subtopic === topic)'));
-    assert.equal(app.button(category).attributes['aria-pressed'], 'true');
     app.button('Greek → English').click();
+    assert.equal(app.read('display.length'), total);
+    chooseSubtopic(app,subcategory);
     assert.equal(app.read('display.length'), count);
+    assert.ok(app.read('display.every(card => card.section === section && card.subtopic === topic)'));
+    assert.equal(app.button('Greek → English').attributes['aria-pressed'], 'true');
     app.elements.flip.click();
     assert.equal(app.elements.maintext.textContent, app.read('display[index].back'));
   }
+  app.elements.section.listeners.change({target: {value:'all'}});
   app.button('Future verb forms').click();
   const missedId = app.read('display[0].id');
   app.elements.missed.click();
   app.elements.review.click();
   assert.equal(app.read('display[0].id'), missedId);
-  app.elements.test4.click();
-  app.elements.review.click();
+  app.elements.test4.click();app.elements.review.click();
   assert.equal(app.read('display[0].id'), 't4-7b-v1');
-  app.elements.test3.click();
-  assert.equal(app.read('ratings.c004'), true);
+  app.elements.test3.click();assert.equal(app.read('ratings.c004'), true);
   const reopened = load(saved);
-  reopened.elements.test5.click();
-  reopened.elements.review.click();
+  reopened.elements.test5.click();reopened.button('Future verb forms').click();reopened.elements.review.click();
   assert.equal(reopened.read('display.length'), 1);
   assert.equal(reopened.read('display[0].id'), missedId);
   reopened.elements.known.click();
   assert.equal(reopened.read('display.length'), 0);
-  const stored = JSON.parse(saved['athenaze-test3-comprehensive-v2']);
-  assert.equal(stored[missedId], true);
-  assert.equal(stored.c004, true);
-  assert.equal(stored['t4-7b-v1'], false);
+  reopened.button('Greek → English').click();chooseSubtopic(reopened,'Homework sentences');reopened.elements.review.click();
+  assert.equal(reopened.read('display[0].id'), 't5-9b-9ζ-1');
 });
