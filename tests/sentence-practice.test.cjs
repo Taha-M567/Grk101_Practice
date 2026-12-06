@@ -327,7 +327,55 @@ test('Test 5 future prompts reproduce every entry in the instructor handout', ()
   assert.deepEqual(app.elements.topicButtons.children.map(button => button.children[0].textContent), ['All material','Vocabulary','Future verb forms','Greek → English']);
   app.button('Future verb forms').click();
   assert.equal(app.read('display.length'), 51);
-  assert.equal(app.elements.grammarGroup.hidden, true);
+  assert.equal(app.elements.grammarGroup.hidden, false);
+});
+
+test('Test 5 future groups match the supplied 18/33 split and keep their own missed queues', () => {
+  const saved = {'athenaze-test3-comprehensive-v2': JSON.stringify({'t5-handout-31':true,'t5-handout-51':false})};
+  const app = load(saved);
+  const choose = label => app.elements.grammarButtons.children.find(button => button.children[0].textContent === label).click();
+  const cards = JSON.parse(app.read('JSON.stringify(test5Cards.filter(card => card.topic === "future"))'));
+  const rules = cards.filter(card => card.subtopic === 'rulesfuture');
+  const extra = cards.filter(card => card.subtopic === 'extrafuture');
+  const expectedRules = ['λύω','γράφω','(κατα-) λείπω','πέμπω','τρέπω','δέχομαι','λέγω','πείθω','σπεύδω','παρασκευάζω','ἡγέομαι','θεάομαι','νικάω','τιμάω','φιλέω','ἀποκρίνομαι','κομίζω','μένω'];
+  assert.deepEqual(rules.map(card => card.front).sort(), expectedRules.sort());
+  assert.equal(extra.length, 33);
+  assert.equal(new Set([...rules,...extra].map(card => card.id)).size, 51);
+  for (const verb of ['ἀκούω','βαδίζω','βλέπω','βοάω','διώκω','θαυμάζω','(ἀπο-)φεύγω']) {
+    assert.match(extra.find(card => card.front === verb).note, /middle future ending/);
+  }
+  assert.match(rules.find(card => card.front === 'θεάομαι').note, /ᾱ/);
+  assert.match(rules.find(card => card.front === 'μένω').note, /only in accent/);
+  assert.match(extra.find(card => card.front === 'πάττω').note, /πατ-/);
+  assert.match(extra.find(card => card.front === 'φυλάττω').note, /φυλακ-/);
+  app.elements.test5.click();app.button('Future verb forms').click();
+  assert.deepEqual(app.elements.grammarButtons.children.map(button => button.children[0].textContent), ['All future verbs','Learn the rules','Memorize the extra piece']);
+  choose('Learn the rules');
+  assert.equal(app.read('display.length'), 18);
+  assert.equal(app.elements.review.textContent, 'Review missed (0)');
+  assert.equal(app.button('Future verb forms').attributes['aria-pressed'], 'true');
+  app.elements.shuffle.click();
+  assert.ok(app.read('display.every(card => card.subtopic === "rulesfuture")'));
+  app.elements.missed.click();
+  const missedId = app.read('Object.keys(ratings).find(id => id !== "t5-handout-51" && ratings[id] === false)');
+  choose('Memorize the extra piece');
+  assert.equal(app.read('display.length'), 33);
+  assert.equal(app.elements.review.textContent, 'Review missed (1)');
+  app.elements.review.click();app.elements.flip.click();
+  assert.equal(app.read('display[0].id'), 't5-handout-51');
+  assert.match(app.elements.extra.textContent, /φυλακ-/);
+  app.elements.known.click();
+  assert.equal(app.read('display.length'), 0);
+  choose('All future verbs');app.elements.review.click();
+  assert.equal(app.read('display[0].id'), missedId);
+  assert.equal(load(saved).read('ratings["t5-handout-51"]'), true);
+  for (const [section,ruleCount,extraCount] of [['10a',16,25],['10b',2,8]]) {
+    app.elements.section.listeners.change({target: {value:section}});
+    app.button('Future verb forms').click();choose('Learn the rules');
+    assert.equal(app.read('display.length'), ruleCount);
+    choose('Memorize the extra piece');
+    assert.equal(app.read('display.length'), extraCount);
+  }
 });
 
 test('Test 5 translation practice follows the assigned homework and chapter readings', () => {
