@@ -43,13 +43,14 @@ button{transition:transform .1s ease,background-color .12s ease,border-color .12
 .test-picker h2{margin:0}
 .test-picker button{text-align:left}
 .test-picker small{display:block;color:inherit}
-@media(max-width:720px){.layout{grid-template-columns:1fr;gap:16px;margin:15px auto 25px}.test-picker{position:static;grid-template-columns:repeat(3,minmax(0,1fr))}.test-picker h2{grid-column:1/-1}}
+@media(max-width:720px){.layout{grid-template-columns:1fr;gap:16px;margin:15px auto 25px}.test-picker{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.test-picker h2{grid-column:1/-1}}
 </style></head><body><div class="layout">
 <nav class="panel test-picker" aria-labelledby="tests-heading">
   <h2 id="tests-heading">Practice tests</h2>
   <button type="button" class="topic-btn" id="test3" aria-pressed="true">Test 3 <small>6α–7α</small></button>
   <button type="button" class="topic-btn" id="test4" aria-pressed="false">Test 4 <small>7β–9α</small></button>
   <button type="button" class="topic-btn" id="test5" aria-pressed="false">Test 5 <small>9β–10β</small></button>
+<button id="final" class="topic-btn" type="button" aria-pressed="false">Final Exam<small>Cumulative · 6α–10β</small></button>
 </nav>
 <main>
 <header><div><div class="eyebrow" id="eyebrow">GRK 101 · November 9 test</div><h1 id="deckTitle">Athenaze Test 3 · Study Deck</h1><p id="deckDescription">Chapters 6α, 6β, 7α · Greek vocabulary, middle/deponent verbs, 3rd declension, and translation</p></div></header>
@@ -776,6 +777,230 @@ function addNounIdentifications(cards,genders){
  cards.push(...nounIdentifications.values());
 }
 addNounIdentifications(laterCards,nounGenders);
+// The final reuses question IDs so ratings follow shared material between decks.
+const finalCards=[...allCards,...laterCards,...test5Cards].filter(c=>c.topic==='vocab'||c.topic==='future');
+function addFinalCard(topic,section,front,back,source,note,subtopic){
+ // Derive IDs from the question so adding cards does not move saved ratings.
+ let hash=2166136261;
+ for(const char of `${topic}:${section}:${front.normalize('NFC')}`)hash=Math.imul(hash^char.charCodeAt(0),16777619);
+ finalCards.push({id:`final-${topic}-${(hash>>>0).toString(36)}`,topic,section,front,back,source,note,...(subtopic?{subtopic}:{})});
+}
+const finalVocabulary={
+ '5a':`ἄπειμι|I am away (from)
+βοάω|I shout
+διώκω|I pursue; chase
+ζητέω|I seek; look for
+ἴθι · plural ἴτε|go! (singular / plural commands); ἴθι δή means go on!
+ὁράω|I see
+τιμάω|I honor
+τρέχω|I run
+φεύγω|I flee; escape
+φυλάττω|I guard
+ὁ / ἡ κύων|dog
+ὁ λαγώς|hare
+ὁ λύκος|wolf
+ἡ οἰκία|house; home; dwelling
+τὸ ὄρος|mountain; hill
+ὁ πάππος|grandfather
+τὰ πρόβατα|sheep (plural)
+ἄκρος, -α, -ον|top (of); ἄκρον τὸ ὄρος means the top of the mountain / hill
+ῥᾴθυμος, -ον|careless
+ἀνά + accusative|up
+κατά + accusative|down
+ποῦ;|where?
+οὐδέ|and not; nor; not even
+οὔτε … οὔτε|neither … nor
+ὥστε|so that; that; so as to (introduces a result clause with indicative or infinitive)
+δι’ ὀλίγου|soon`,
+ '5b':`ἀποφεύγω|I flee away; escape
+γιγνώσκω|I get to know; learn
+ἥκω|I have come
+θαυμάζω|I am amazed; I wonder at; admire
+πάσχω|I suffer; experience
+τύπτω|I strike; hit
+ὁ μῦθος|story
+ἡμεῖς|we
+ὑμεῖς|you (plural)
+ἀγαθός, -ή, -όν|good
+ἄγριος, -α, -ον|savage; wild; fierce
+πρῶτος, -η, -ον|first
+αὐτός, -ή, -ό|self / selves (intensive); same (with article); him, her, it, them (oblique cases)
+ἐπί + dative / accusative|upon; on (+ dative); at; against (+ accusative)
+ὑπό + dative / accusative|under (+ dative for position; + accusative for movement)
+ἐνταῦθα|then; here; hither; there; thither
+ἐνταῦθα δή|at that very moment; then
+νῦν|now
+καὶ … καί|both … and
+ὅτι|that`
+};
+for(const [section,list] of Object.entries(finalVocabulary)){
+ for(const entry of list.split('\n')){
+  const [front,back]=entry.split('|');
+  addFinalCard('vocab',section,front,back,`5${section==='5a'?'α · p. 54':'β · p. 62'} (2nd ed.)`,'Opening vocabulary list. Vocabulary on the final is restricted to Chapters 5α–10β.');
+ }
+}
+// Each paradigm has six indicative forms, an infinitive, and two imperatives.
+const finalPresentModels=[
+ {lemma:'λύω',section:'foundation',voice:'active',forms:'λύω|λύεις|λύει|λύομεν|λύετε|λύουσι(ν)|λύειν|λῦε|λύετε',source:'Chapters 1–4 · present active forms, pp. 13, 22, 32–33 (2nd ed.)'},
+ {lemma:'φιλέω',section:'foundation',voice:'active',forms:'φιλῶ|φιλεῖς|φιλεῖ|φιλοῦμεν|φιλεῖτε|φιλοῦσι(ν)|φιλεῖν|φίλει|φιλεῖτε',source:'4α · ε-contract verbs, pp. 38–40 (2nd ed.)'},
+ {lemma:'τιμάω',section:'5a',voice:'active',forms:'τιμῶ|τιμᾷς|τιμᾷ|τιμῶμεν|τιμᾶτε|τιμῶσι(ν)|τιμᾶν|τίμα|τιμᾶτε',source:'5α · α-contract verbs, pp. 56–57 (2nd ed.)'},
+ {lemma:'ἔρχομαι',section:'6a',voice:'middle / deponent',forms:'ἔρχομαι|ἔρχει / ἔρχῃ|ἔρχεται|ἐρχόμεθα|ἔρχεσθε|ἔρχονται|ἰέναι|ἴθι|ἴτε',source:'6α · pp. 76–78; 10β · Attic substitution, p. 169 (2nd ed.)',note:'Attic uses ἰέναι, ἴθι, and ἴτε for the present infinitive and imperatives of ἔρχομαι. The indicative εἶμι instead has future meaning.'},
+ {lemma:'ἡγέομαι',section:'6b',voice:'middle / deponent',forms:'ἡγοῦμαι|ἡγεῖ / ἡγῇ|ἡγεῖται|ἡγούμεθα|ἡγεῖσθε|ἡγοῦνται|ἡγεῖσθαι|ἡγοῦ|ἡγεῖσθε',source:'6α–6β · ε-contract middle model and vocabulary, pp. 77, 84 (2nd ed.)'},
+ {lemma:'θεάομαι',section:'6b',voice:'middle / deponent',forms:'θεῶμαι|θεᾷ|θεᾶται|θεώμεθα|θεᾶσθε|θεῶνται|θεᾶσθαι|θεῶ|θεᾶσθε',source:'6α · α-contract middle model, pp. 77–78 (2nd ed.)'}
+];
+const finalPresentLabels=['1st singular indicative','2nd singular indicative','3rd singular indicative','1st plural indicative','2nd plural indicative','3rd plural indicative','infinitive','2nd singular imperative','2nd plural imperative'];
+for(const model of finalPresentModels){
+ const forms=model.forms.split('|');
+ const note=`Present ${model.voice}. ${model.note||'Use contracted forms. Optional movable ν is shown in parentheses.'}`;
+ addFinalCard('conjugation',model.section,`Write the full present conjugation of ${model.lemma}.\nInclude all six indicative forms, the infinitive, and the singular and plural imperatives.`,forms.map((form,i)=>`${finalPresentLabels[i]} · ${form}`).join('\n'),model.source,note,'paradigms');
+ forms.forEach((form,i)=>addFinalCard('conjugation',model.section,`${model.lemma} · present ${finalPresentLabels[i]}`,form,model.source,note,'singleforms'));
+}
+
+const finalCases=['nominative singular','genitive singular','dative singular','accusative singular','nominative plural','genitive plural','dative plural','accusative plural'];
+const finalArticles={m:'ὁ τοῦ τῷ τὸν οἱ τῶν τοῖς τοὺς'.split(' '),f:'ἡ τῆς τῇ τὴν αἱ τῶν ταῖς τὰς'.split(' '),n:'τὸ τοῦ τῷ τὸ τὰ τῶν τοῖς τὰ'.split(' ')};
+const finalGenders={m:'masculine',f:'feminine',n:'neuter'};
+// Forms run N/G/D/A singular, then N/G/D/A plural. Vocatives have no article.
+const finalAdjectives={
+ 'καλός':{m:'καλός καλοῦ καλῷ καλόν καλοί καλῶν καλοῖς καλούς',f:'καλή καλῆς καλῇ καλήν καλαί καλῶν καλαῖς καλάς',n:'καλόν καλοῦ καλῷ καλόν καλά καλῶν καλοῖς καλά'},
+ 'μικρός':{m:'μικρός μικροῦ μικρῷ μικρόν μικροί μικρῶν μικροῖς μικρούς',f:'μικρά μικρᾶς μικρᾷ μικράν μικραί μικρῶν μικραῖς μικράς',n:'μικρόν μικροῦ μικρῷ μικρόν μικρά μικρῶν μικροῖς μικρά'},
+ 'ἄγριος':{m:'ἄγριος ἀγρίου ἀγρίῳ ἄγριον ἄγριοι ἀγρίων ἀγρίοις ἀγρίους',f:'ἀγρία ἀγρίας ἀγρίᾳ ἀγρίαν ἄγριαι ἀγρίων ἀγρίαις ἀγρίας',n:'ἄγριον ἀγρίου ἀγρίῳ ἄγριον ἄγρια ἀγρίων ἀγρίοις ἄγρια'},
+ 'ἀνδρεῖος':{m:'ἀνδρεῖος ἀνδρείου ἀνδρείῳ ἀνδρεῖον ἀνδρεῖοι ἀνδρείων ἀνδρείοις ἀνδρείους',f:'ἀνδρεία ἀνδρείας ἀνδρείᾳ ἀνδρείαν ἀνδρεῖαι ἀνδρείων ἀνδρείαις ἀνδρείας',n:'ἀνδρεῖον ἀνδρείου ἀνδρείῳ ἀνδρεῖον ἀνδρεῖα ἀνδρείων ἀνδρείοις ἀνδρεῖα'},
+ 'ῥᾴθυμος':{m:'ῥᾴθυμος ῥᾳθύμου ῥᾳθύμῳ ῥᾴθυμον ῥᾴθυμοι ῥᾳθύμων ῥᾳθύμοις ῥᾳθύμους',f:'ῥᾴθυμος ῥᾳθύμου ῥᾳθύμῳ ῥᾴθυμον ῥᾴθυμοι ῥᾳθύμων ῥᾳθύμοις ῥᾳθύμους',n:'ῥᾴθυμον ῥᾳθύμου ῥᾳθύμῳ ῥᾴθυμον ῥᾴθυμα ῥᾳθύμων ῥᾳθύμοις ῥᾴθυμα'},
+ 'μέγας':{m:'μέγας μεγάλου μεγάλῳ μέγαν μεγάλοι μεγάλων μεγάλοις μεγάλους',f:'μεγάλη μεγάλης μεγάλῃ μεγάλην μεγάλαι μεγάλων μεγάλαις μεγάλας',n:'μέγα μεγάλου μεγάλῳ μέγα μεγάλα μεγάλων μεγάλοις μεγάλα'},
+ 'πολύς':{m:'πολύς πολλοῦ πολλῷ πολύν πολλοί πολλῶν πολλοῖς πολλούς',f:'πολλή πολλῆς πολλῇ πολλήν πολλαί πολλῶν πολλαῖς πολλάς',n:'πολύ πολλοῦ πολλῷ πολύ πολλά πολλῶν πολλοῖς πολλά'},
+ 'σώφρων':{m:'σώφρων σώφρονος σώφρονι σώφρονα σώφρονες σωφρόνων σώφροσι(ν) σώφρονας',f:'σώφρων σώφρονος σώφρονι σώφρονα σώφρονες σωφρόνων σώφροσι(ν) σώφρονας',n:'σῶφρον σώφρονος σώφρονι σῶφρον σώφρονα σωφρόνων σώφροσι(ν) σώφρονα'},
+ 'πᾶς':{m:'πᾶς παντός παντί πάντα πάντες πάντων πᾶσι(ν) πάντας',f:'πᾶσα πάσης πάσῃ πᾶσαν πᾶσαι πασῶν πάσαις πάσας',n:'πᾶν παντός παντί πᾶν πάντα πάντων πᾶσι(ν) πάντα'}
+};
+const finalNouns=[
+ ['κρήνη','f','foundation','κρήνη κρήνης κρήνῃ κρήνην κρῆναι κρηνῶν κρήναις κρήνας','1st declension · pp. 40–42'],
+ ['ὑδρία','f','foundation','ὑδρία ὑδρίας ὑδρίᾳ ὑδρίαν ὑδρίαι ὑδριῶν ὑδρίαις ὑδρίας','1st declension · pp. 40–42'],
+ ['μέλιττα','f','foundation','μέλιττα μελίττης μελίττῃ μέλιτταν μέλιτται μελιττῶν μελίτταις μελίττας','1st declension · pp. 40–42'],
+ ['μάχαιρα','f','foundation','μάχαιρα μαχαίρας μαχαίρᾳ μάχαιραν μάχαιραι μαχαιρῶν μαχαίραις μαχαίρας','1st declension · pp. 40–42'],
+ ['δεσπότης','m','foundation','δεσπότης δεσπότου δεσπότῃ δεσπότην δεσπόται δεσποτῶν δεσπόταις δεσπότας','1st declension masculine · pp. 47–48'],
+ ['νεανίας','m','foundation','νεανίας νεανίου νεανίᾳ νεανίαν νεανίαι νεανιῶν νεανίαις νεανίας','1st declension masculine · pp. 47–48'],
+ ['ἀγρός','m','foundation','ἀγρός ἀγροῦ ἀγρῷ ἀγρόν ἀγροί ἀγρῶν ἀγροῖς ἀγρούς','2nd declension · p. 31'],
+ ['ἔργον','n','foundation','ἔργον ἔργου ἔργῳ ἔργον ἔργα ἔργων ἔργοις ἔργα','2nd declension · p. 31'],
+ ['δένδρον','n','foundation','δένδρον δένδρου δένδρῳ δένδρον δένδρα δένδρων δένδροις δένδρα','2nd declension · p. 31'],
+ ['ὁδός','f','foundation','ὁδός ὁδοῦ ὁδῷ ὁδόν ὁδοί ὁδῶν ὁδοῖς ὁδούς','2nd declension feminine · p. 48'],
+ ['παρθένος','f','7a','παρθένος παρθένου παρθένῳ παρθένον παρθένοι παρθένων παρθένοις παρθένους','2nd declension feminine · pp. 48, 94'],
+ ['φύλαξ','m','7a','φύλαξ φύλακος φύλακι φύλακα φύλακες φυλάκων φύλαξι(ν) φύλακας','3rd declension · p. 98'],
+ ['αἴξ','f','7a','αἴξ αἰγός αἰγί αἶγα αἶγες αἰγῶν αἰξί(ν) αἶγας','3rd declension · p. 98'],
+ ['παῖς','m','7a','παῖς παιδός παιδί παῖδα παῖδες παίδων παισί(ν) παῖδας','3rd declension · p. 99'],
+ ['ὄνομα','n','7a','ὄνομα ὀνόματος ὀνόματι ὄνομα ὀνόματα ὀνομάτων ὀνόμασι(ν) ὀνόματα','3rd declension · p. 99'],
+ ['γέρων','m','9b','γέρων γέροντος γέροντι γέροντα γέροντες γερόντων γέρουσι(ν) γέροντας','3rd declension · p. 145'],
+ ['πόλις','f','9b','πόλις πόλεως πόλει πόλιν πόλεις πόλεων πόλεσι(ν) πόλεις','3rd declension · p. 145'],
+ ['ἄστυ','n','9b','ἄστυ ἄστεως ἄστει ἄστυ ἄστη ἄστεων ἄστεσι(ν) ἄστη','3rd declension · p. 145'],
+ ['βασιλεύς','m','9b','βασιλεύς βασιλέως βασιλεῖ βασιλέα βασιλῆς βασιλέων βασιλεῦσι(ν) βασιλέας','3rd declension · p. 146'],
+ ['ναῦς','f','9b','ναῦς νεώς νηί ναῦν νῆες νεῶν ναυσί(ν) ναῦς','3rd declension · p. 146'],
+ ['βοῦς','m','9b','βοῦς βοός βοΐ βοῦν βόες βοῶν βουσί(ν) βοῦς','3rd declension · p. 146']
+];
+for(const [lemma,gender] of Object.entries(nounGenders)){
+ const cards=laterCards.filter(c=>c.topic==='noun'&&c.front.startsWith(`${lemma} · `));
+ finalNouns.push([lemma,gender==='Feminine'?'f':'m',cards[0].section,finalCases.map(analysis=>cards.find(c=>c.front===`${lemma} · ${analysis}`).back).join(' '),cards[0].source]);
+}
+// In a continuous phrase, a final acute becomes grave before the next word.
+function beforeNextWord(form){return form.replace(/[άέήίόύώ]([ςν]?)$/u,(_,v,ending)=>({'ά':'ὰ','έ':'ὲ','ή':'ὴ','ί':'ὶ','ό':'ὸ','ύ':'ὺ','ώ':'ὼ'}[v]+ending));}
+function addFinalAgreement(noun,adjective,i){
+ const [lemma,gender,section,forms,source]=noun;
+ const article=finalArticles[gender][i];
+ const adj=finalAdjectives[adjective][gender].split(' ')[i];
+ const nounForm=forms.split(' ')[i];
+ const phrase=`${article} ${beforeNextWord(adj)} ${nounForm}`;
+ const analysis=gender==='n'&&[0,3,4,7].includes(i)?finalCases[i].replace(/nominative|accusative/,'nominative or accusative'):finalCases[i];
+ const note=`${finalGenders[gender]} · ${analysis}. ${adjective==='πᾶς'?'πᾶς is attributive here (“whole”), as in Exercise 9ε. The more usual position is before the article or after the noun (p. 126). ':''}Match gender, case, and number, even when the endings differ. Additional exam-format drill.`;
+ addFinalCard('nounagreement',section,`${article} (${adjective}) (${lemma})`,phrase,`${source}; adjective models pp. 32, 41, 49, 107–108, 126 (2nd ed.)`,note,source.startsWith('1st')?'firstdeclension':source.startsWith('2nd')?'seconddeclension':'thirddeclension');
+}
+const finalAdjectiveNames=Object.keys(finalAdjectives);
+finalNouns.forEach((noun,n)=>finalCases.forEach((_,i)=>addFinalAgreement(noun,finalAdjectiveNames[(n+i)%finalAdjectiveNames.length],i)));
+// Give every irregular adjective / two-termination pattern all three genders and eight cases.
+for(const adjective of ['μέγας','πολύς','πᾶς','σώφρων','ῥᾴθυμος']){
+ for(const lemma of ['παῖς','παρθένος','ἔργον']){
+  const noun=finalNouns.find(n=>n[0]===lemma);
+  for(let i=0;i<8;i++){
+   const front=`${finalArticles[noun[1]][i]} (${adjective}) (${lemma})`;
+   if(!finalCards.some(c=>c.topic==='nounagreement'&&c.front===front))addFinalAgreement(noun,adjective,i);
+  }
+ }
+}
+// Include the instructor's exact noun/adjective example.
+addFinalAgreement(finalNouns.find(n=>n[0]==='χείρ'),'μέγας',1);
+const finalNumerals=[
+ {lemma:'εἷς',start:0,m:'εἷς ἑνός ἑνί ἕνα',f:'μία μιᾶς μιᾷ μίαν',n:'ἕν ἑνός ἑνί ἕν'},
+ {lemma:'δύο',start:4,m:'δύο δυοῖν δυοῖν δύο',f:'δύο δυοῖν δυοῖν δύο',n:'δύο δυοῖν δυοῖν δύο'},
+ {lemma:'τρεῖς',start:4,m:'τρεῖς τριῶν τρισί(ν) τρεῖς',f:'τρεῖς τριῶν τρισί(ν) τρεῖς',n:'τρία τριῶν τρισί(ν) τρία'},
+ {lemma:'τέτταρες',start:4,m:'τέτταρες τεττάρων τέτταρσι(ν) τέτταρας',f:'τέτταρες τεττάρων τέτταρσι(ν) τέτταρας',n:'τέτταρα τεττάρων τέτταρσι(ν) τέτταρα'}
+];
+for(const model of finalNumerals){
+ for(const [gender,lemma] of [['m','νεανίας'],['f','γυνή'],['n','ἔργον']]){
+  const noun=finalNouns.find(n=>n[0]===lemma),forms=model[gender].split(' ');
+  for(let j=0;j<4;j++){
+   if(gender==='n'&&j===3)continue;
+   const i=model.start+j,article=finalArticles[gender][i];
+   const numberForm=forms[j]==='ἕν'?'ἓν':beforeNextWord(forms[j]);
+   const analysis=gender==='n'&&(j===0||j===3)?finalCases[i].replace(/nominative|accusative/,'nominative or accusative'):finalCases[i];
+   addFinalCard('nounagreement','8b',`${article} (${model.lemma}) (${lemma})`,`${article} ${numberForm} ${noun[3].split(' ')[i]}`,'8β · numeral adjectives, p. 128; noun models pp. 48, 124–125 (2nd ed.)',`${finalGenders[gender]} · ${analysis}. Decline both the numeral adjective and the noun. Additional exam-format drill.`,noun[4].startsWith('1st')?'firstdeclension':noun[4].startsWith('2nd')?'seconddeclension':'thirddeclension');
+  }
+ }
+}
+
+const finalParticipleModels=[
+ {lemma:'λύω',voice:'active',section:'9a',m:'λύων λύοντος λύοντι λύοντα λύοντες λυόντων λύουσι(ν) λύοντας',f:'λύουσα λυούσης λυούσῃ λύουσαν λύουσαι λυουσῶν λυούσαις λυούσας',n:'λῦον λύοντος λύοντι λῦον λύοντα λυόντων λύουσι(ν) λύοντα'},
+ {lemma:'φιλέω',voice:'active',section:'9a',m:'φιλῶν φιλοῦντος φιλοῦντι φιλοῦντα φιλοῦντες φιλούντων φιλοῦσι(ν) φιλοῦντας',f:'φιλοῦσα φιλούσης φιλούσῃ φιλοῦσαν φιλοῦσαι φιλουσῶν φιλούσαις φιλούσας',n:'φιλοῦν φιλοῦντος φιλοῦντι φιλοῦν φιλοῦντα φιλούντων φιλοῦσι(ν) φιλοῦντα'},
+ {lemma:'τιμάω',voice:'active',section:'9a',m:'τιμῶν τιμῶντος τιμῶντι τιμῶντα τιμῶντες τιμώντων τιμῶσι(ν) τιμῶντας',f:'τιμῶσα τιμώσης τιμώσῃ τιμῶσαν τιμῶσαι τιμωσῶν τιμώσαις τιμώσας',n:'τιμῶν τιμῶντος τιμῶντι τιμῶν τιμῶντα τιμώντων τιμῶσι(ν) τιμῶντα'},
+ {lemma:'βαδίζω',voice:'active',section:'9a',m:'βαδίζων βαδίζοντος βαδίζοντι βαδίζοντα βαδίζοντες βαδιζόντων βαδίζουσι(ν) βαδίζοντας',f:'βαδίζουσα βαδιζούσης βαδιζούσῃ βαδίζουσαν βαδίζουσαι βαδιζουσῶν βαδιζούσαις βαδιζούσας',n:'βαδίζον βαδίζοντος βαδίζοντι βαδίζον βαδίζοντα βαδιζόντων βαδίζουσι(ν) βαδίζοντα'},
+ {lemma:'ἡγέομαι',voice:'middle / deponent',section:'8a',m:'ἡγούμενος ἡγουμένου ἡγουμένῳ ἡγούμενον ἡγούμενοι ἡγουμένων ἡγουμένοις ἡγουμένους',f:'ἡγουμένη ἡγουμένης ἡγουμένῃ ἡγουμένην ἡγούμεναι ἡγουμένων ἡγουμέναις ἡγουμένας',n:'ἡγούμενον ἡγουμένου ἡγουμένῳ ἡγούμενον ἡγούμενα ἡγουμένων ἡγουμένοις ἡγούμενα'},
+ {lemma:'θεάομαι',voice:'middle / deponent',section:'8a',m:'θεώμενος θεωμένου θεωμένῳ θεώμενον θεώμενοι θεωμένων θεωμένοις θεωμένους',f:'θεωμένη θεωμένης θεωμένῃ θεωμένην θεώμεναι θεωμένων θεωμέναις θεωμένας',n:'θεώμενον θεωμένου θεωμένῳ θεώμενον θεώμενα θεωμένων θεωμένοις θεώμενα'},
+ {lemma:'λύομαι',voice:'middle',section:'8a',m:'λυόμενος λυομένου λυομένῳ λυόμενον λυόμενοι λυομένων λυομένοις λυομένους',f:'λυομένη λυομένης λυομένῃ λυομένην λυόμεναι λυομένων λυομέναις λυομένας',n:'λυόμενον λυομένου λυομένῳ λυόμενον λυόμενα λυομένων λυομένοις λυόμενα'},
+ {lemma:'εἰμί',voice:'active',section:'9a',m:'ὤν ὄντος ὄντι ὄντα ὄντες ὄντων οὖσι(ν) ὄντας',f:'οὖσα οὔσης οὔσῃ οὖσαν οὖσαι οὐσῶν οὔσαις οὔσας',n:'ὄν ὄντος ὄντι ὄν ὄντα ὄντων οὖσι(ν) ὄντα'},
+ {lemma:'ἔρχομαι',voice:'active in form (Attic ἰών)',section:'10b',m:'ἰών ἰόντος ἰόντι ἰόντα ἰόντες ἰόντων ἰοῦσι(ν) ἰόντας',f:'ἰοῦσα ἰούσης ἰούσῃ ἰοῦσαν ἰοῦσαι ἰουσῶν ἰούσαις ἰούσας',n:'ἰόν ἰόντος ἰόντι ἰόν ἰόντα ἰόντων ἰοῦσι(ν) ἰόντα'}
+];
+const finalParticipleNouns={m:finalNouns.find(n=>n[0]==='παῖς')[3],f:finalNouns.find(n=>n[0]==='παρθένος')[3],n:'παιδίον παιδίου παιδίῳ παιδίον παιδία παιδίων παιδίοις παιδία'};
+for(const model of finalParticipleModels){
+ for(const gender of ['m','f','n']){
+  const forms=model[gender].split(' '),nouns=finalParticipleNouns[gender].split(' ');
+  for(let i=0;i<8;i++){
+   if(gender==='n'&&(i===3||i===7))continue;
+   const phrase=`${finalArticles[gender][i]} ${beforeNextWord(nouns[i])}`;
+   const analysis=gender==='n'&&(i===0||i===4)?finalCases[i].replace('nominative','nominative or accusative'):finalCases[i];
+   const note=`${finalGenders[gender]} · ${analysis} · present ${model.voice} participle. ${gender==='n'?'παιδίον means small child and is neuter. ':''}${model.lemma==='ἔρχομαι'?'Attic uses ἰών, ἰοῦσα, ἰόν for the present participle of ἔρχομαι.':'Additional agreement drill based on the textbook models.'}`;
+   addFinalCard('participle',model.section,`${phrase} (${model.lemma})\nSupply the present ${model.voice} participle.`,`${phrase} ${forms[i]}`,model.section==='10b'?'10β · p. 169 (2nd ed.)':`${model.section==='8a'?'8α · pp. 114–116':'9α · pp. 135–137'} (2nd ed.)`,note,model.section==='8a'?'middleagreement':'activeagreement');
+  }
+ }
+}
+// Reuse sourced Greek-to-English sentences, dropping exact duplicate questions.
+const finalSentenceQuestions=new Set();
+for(const card of [...allCards,...laterCards,...test5Cards]){
+ if(card.topic!=='translation'||card.subtopic==='phrases')continue;
+ const key=card.front.normalize('NFC').trim();
+ if(finalSentenceQuestions.has(key))continue;
+ finalSentenceQuestions.add(key);
+ finalCards.push(card);
+}
+const finalFoundationSentences=[
+ ['foundation','ὁ Δικαιόπολις αὐτουργός ἐστιν.','Dikaiopolis is a farmer who works his own land.','Chapters 1–2 · noun predicates and εἰμί'],
+ ['foundation','ὁ δοῦλος τὸ ἄροτρον φέρει.','The slave carries the plow.','Chapters 1–2 · subject, object, and active verb'],
+ ['foundation','οἱ δοῦλοι ἐν τῷ ἀγρῷ πονοῦσιν.','The slaves work in the field.','Chapter 3 · plurals and ἐν + dative'],
+ ['foundation','τὰ δένδρα καλὰ καὶ μεγάλα ἐστίν.','The trees are beautiful and large.','Chapters 3–4 · neuter plural subject with singular verb; predicate adjectives'],
+ ['foundation','ἡ κόρη τὴν ὑδρίαν φέρει πρὸς τὴν κρήνην.','The girl carries the water jar toward the spring.','Chapter 4 · 1st declension and πρός + accusative'],
+ ['foundation','ὦ δέσποτα, μὴ χαλεπὸς ἴσθι.','Master, do not be harsh.','Chapters 2–4 · vocative and negative imperative'],
+ ['foundation','τί ποιεῖτε, ὦ φίλοι;','What are you doing, friends?','Chapters 3–4 · plural verb and vocative'],
+ ['foundation','ὁ πατὴρ κελεύει τὸν παῖδα ἐν τῷ οἴκῳ μένειν.','The father orders the boy to remain in the house.','Chapters 2–4 · accusative and infinitive after κελεύω'],
+ ['5a','τί οὐ λύετε τὸν κύνα;','Why do you not release the dog?','5α · contract verbs and the dog story'],
+ ['5a','ὁ παῖς οὕτως ἀνδρεῖός ἐστιν ὥστε τὸν λύκον διώκειν.','The boy is so brave that he chases the wolf.','5α · result clause with ὥστε and infinitive'],
+ ['5a','οὔτε τὸν κύνα οὔτε τὸν λαγὼν ὁρῶμεν.','We see neither the dog nor the hare.','5α · οὔτε … οὔτε and α-contract verbs'],
+ ['5a','ὁ πάππος τὴν βακτηρίαν λαμβάνει καὶ ἀνὰ τὴν ὁδὸν σπεύδει.','The grandfather takes his stick and hurries up the road.','5α · ἀνά + accusative and sentence sequence'],
+ ['5b','ἡμεῖς μὲν τὸν μῦθον ἀκούομεν, ὑμεῖς δὲ θαυμάζετε.','We listen to the story, while you are amazed.','5β · ἡμεῖς / ὑμεῖς and μέν … δέ'],
+ ['5b','ὁ παῖς αὐτὸς τὸν λύκον τύπτει.','The boy himself strikes the wolf.','5β · intensive αὐτός'],
+ ['5b','αἱ παρθένοι τὰς αὐτὰς ὑδρίας φέρουσιν.','The girls carry the same water jars.','5β · αὐτός in attributive position means same'],
+ ['5b','ὁ πάππος αὐτὸν ὁρᾷ καὶ λέγει ὅτι ἀνδρεῖός ἐστιν.','The grandfather sees him and says that he is brave.','5β · αὐτός as pronoun and ὅτι clause']
+];
+for(const [section,front,back,focus] of finalFoundationSentences){
+ addFinalCard('translation',section,front,back,`${focus} (2nd ed.)`,'Additional review sentence based on the chapter grammar and vocabulary. Earlier material remains part of the cumulative sentence section.');
+}
+
+const finalTopicOrder=['vocab','future','conjugation','nounagreement','participle','translation'];
+const finalSectionOrder=['foundation','5a','5b','6a','6b','7a','7b','8a','8b','9a','9b','10a','10b'];
+finalCards.sort((a,b)=>finalTopicOrder.indexOf(a.topic)-finalTopicOrder.indexOf(b.topic)||finalSectionOrder.indexOf(a.section)-finalSectionOrder.indexOf(b.section));
 const decks={
  test3:{number:3,date:'November 9',range:'6α–7α',sections:['6a','6b','7a'],cards:allCards,
   description:'Chapters 6α, 6β, 7α · Greek vocabulary, middle/deponent verbs, 3rd declension, and translation',
@@ -789,6 +1014,10 @@ const decks={
   description:'9β–10β · Vocabulary translation, the instructor’s future-forms handout, and Greek-to-English homework practice',
   focus:'the assigned syntax and forms, including genitives and noun agreement, εἶμι, future participles of purpose, impersonal verbs, and questions',
   references:'The instructor’s announcement specifies three sections. Vocabulary uses the opening lists of 9β, 10α, and 10β (2nd-edition pp. 142, 156, 164). Future questions reproduce all 51 entries of Future Verb Forms.pdf, including its alternatives and notes. The chapter filter groups future forms by where their formation is introduced. Assigned homework is 9ε, 9ζ 1–5, 10β, 10γ, 10θ, 10κ (Greek to English), and 10λ. Exercises 10β–10γ are future-form drills; the memorization section follows the handout. Translation includes all 28 assigned Greek homework sentences, 14 completed noun phrases from 9ε, and the corresponding chapter readings. Exercise sources in this edition are 9ε p. 146, 9ζ p. 147, 10β–10γ p. 161, 10θ p. 169, 10κ pp. 170–171, and 10λ p. 171. The syllabus’s reading assignments on 3rd-edition pp. 166–167, 183, and 192–193 are matched by chapter passage to 2nd-edition pp. 142–144, 157, and 165–166.'},
+ final:{title:'Final Exam',range:'cumulative · focus 6α–10β',sections:finalSectionOrder,cards:finalCards,
+  description:'Six exam sections · vocabulary 5α–10β, future forms, full present conjugations, noun/adjective agreement, participle agreement, and Greek → English. Cumulative, with emphasis on 6α–10β.',
+  focus:'the grammar and forms of 6α–10β, supported by Chapters 1–5, including voice, datives, reflexives, participles, third-declension nouns, questions, numbers, time expressions, and future forms',
+  references:'Follows the instructor’s final-exam announcement. I · Opening vocabulary from 5α–10β only, including pp. 54 and 62 plus the existing chapter lists. II · All 51 entries of Future Verb Forms.pdf, with the same 18-rule / 33-memorization split as Test 5. III · All six named verbs, with six indicative forms, an infinitive, and two imperatives each. Attic ἔρχομαι uses ἰέναι / ἴθι / ἴτε (p. 169). IV · Article-led noun/adjective agreement across all three declensions, including μέγας, πολύς, πᾶς and σώφρων. V · Active and middle participles, including contract verbs (pp. 114–116, 135–137, 169). IV–V are additional exam-format drills, including the instructor’s two examples. VI · Reuses the sourced Greek-to-English homework and reading cards from 6α–10β, plus additional foundation sentences from Chapters 1–5. Vocabulary from Chapters 1–4 may still appear in sentences. The referenced Study Guide is not in the repository, so page references use the available 2nd-edition textbook. A short bonus section was announced, but its content was not specified.'},
 };
 const storeKey='athenaze-test3-comprehensive-v2';
 const ratings=Object.create(null);
@@ -797,20 +1026,24 @@ const $=id=>document.getElementById(id);
 try{let saved=JSON.parse(localStorage.getItem(storeKey)||'{}');if(saved&&typeof saved==='object'){for(let c of Object.values(decks).flatMap(d=>d.cards)){if(saved[c.id]===true||saved[c.id]===false)ratings[c.id]=saved[c.id];}}const older=JSON.parse(localStorage.getItem(oldKey)||'{}');if(older&&typeof older==='object'){for(let c of allCards){if(c.topic==='vocab'&&ratings[c.id]===undefined){let key=c.front;let matched=older[key];if(matched!==true&&matched!==false){let variants={'ὡς':'ὡς (exclamation)'};matched=older[variants[key]];}if(matched===true||matched===false)ratings[c.id]=matched;}}}}catch(_){/* Offline file storage may be blocked. Ratings still work in-session. */}
 let deck=decks.test3;
 let topic='all',section='all',missedOnly=false,display=[],index=0,showAnswer=false,finished=false;
-const topicNames={vocab:'Vocabulary',middle:'Middle / deponent',deponent:'Deponent verb translations',noun:'Noun declensions',identify:'Identify noun forms',grammar:'Grammar',dative:'Dative / prepositions',reflexive:'Reflexives',substantive:'Substantive adjectives',adjectives:'Adjective forms',pronouns:'Interrogatives / indefinites',participle:'Participle forms',forms:'Participle forms and use',endings:'Participle endings',agreement:'Match participles to nouns',numbers:'Numbers / time',translation:'Translation',future:'Future verb forms',rulesfuture:'Learn the rules',extrafuture:'Memorize the extra piece',homework:'Homework sentences',phrases:'Noun phrases · 9ε',reading:'Assigned readings'};
-const sectionNames={'6a':'6α','6b':'6β','7a':'7α','7b':'7β','8a':'8α','8b':'8β','9a':'9α','9b':'9β','10a':'10α','10b':'10β'};
+const topicNames={conjugation:'Present conjugation',paradigms:'Full present paradigms',singleforms:'Individual present forms',nounagreement:'Noun / adjective agreement',firstdeclension:'1st-declension nouns',seconddeclension:'2nd-declension nouns',thirddeclension:'3rd-declension nouns',activeagreement:'Active participle agreement',middleagreement:'Middle participle agreement',vocab:'Vocabulary',middle:'Middle / deponent',deponent:'Deponent verb translations',noun:'Noun declensions',identify:'Identify noun forms',grammar:'Grammar',dative:'Dative / prepositions',reflexive:'Reflexives',substantive:'Substantive adjectives',adjectives:'Adjective forms',pronouns:'Interrogatives / indefinites',participle:'Participle forms',forms:'Participle forms and use',endings:'Participle endings',agreement:'Match participles to nouns',numbers:'Numbers / time',translation:'Translation',future:'Future verb forms',rulesfuture:'Learn the rules',extrafuture:'Memorize the extra piece',homework:'Homework sentences',phrases:'Noun phrases · 9ε',reading:'Assigned readings'};
+const sectionNames={foundation:'Chapters 1–4','5a':'5α','5b':'5β','6a':'6α','6b':'6β','7a':'7α','7b':'7β','8a':'8α','8b':'8β','9a':'9α','9b':'9β','10a':'10α','10b':'10β'};
 function filtered(t=topic){return deck.cards.filter(c=>(t==='all'||c.topic===t||c.subtopic===t)&&(section==='all'||c.section===section));}
 function save(){try{localStorage.setItem(storeKey,JSON.stringify(ratings));}catch(_){}}
 // Category buttons depend on the chosen textbook section, not vice versa.
 const mainTopics=[['all','All material'],['vocab','Vocabulary'],['middle','Middle / deponent verbs'],['deponent','Deponent verb translations'],['noun','3rd-declension nouns'],['grammar','Grammar'],['translation','Translation']];
 const test4Topics=[['all','All material'],['vocab','Vocabulary'],['participle','Participle forms'],['noun','Noun declensions'],['identify','Identify noun forms'],['grammar','Sentence grammar'],['translation','Greek → English']];
 const test5Topics=[['all','All material'],['vocab','Vocabulary'],['future','Future verb forms'],['translation','Greek → English']];
+const finalTopics=[['all','All material'],['vocab','I · Vocabulary'],['future','II · Future forms'],['conjugation','III · Present conjugation'],['nounagreement','IV · Noun / adjective agreement'],['participle','V · Participle agreement'],['translation','VI · Greek → English']];
 const categoriesByTest={4:test4Topics,5:test5Topics};
+const finalConjugationTopics=[['conjugation','All present practice'],['paradigms','Full present paradigms'],['singleforms','Individual present forms']];
+const finalNounTopics=[['nounagreement','All noun / adjective practice'],['firstdeclension','1st-declension nouns'],['seconddeclension','2nd-declension nouns'],['thirddeclension','3rd-declension nouns']];
+const finalParticipleTopics=[['participle','All participle agreement'],['activeagreement','Active participles'],['middleagreement','Middle participles']];
 const grammarTopics=[['grammar','All grammar'],['dative','Datives / prepositions'],['reflexive','Reflexive pronouns'],['substantive','Substantive adjectives'],['adjectives','Adjective forms'],['pronouns','Interrogative / indefinite words'],['numbers','Numbers and expressions of time']];
 const participleTopics=[['participle','All participle practice'],['forms','Forms and use'],['endings','Endings'],['agreement','Match participles to nouns']];
 const test5TranslationTopics=[['translation','All translation practice'],['homework','Homework sentences'],['phrases','Noun phrases · 9ε'],['reading','Assigned readings']];
 const test5FutureTopics=[['future','All future verbs'],['rulesfuture','Learn the rules'],['extrafuture','Memorize the extra piece']];
-const practiceLabel=()=>`Test ${deck.number} practice sentences`;
+const practiceLabel=()=>`${deck.title||`Test ${deck.number}`} practice sentences`;
 function countCategory(t){return filtered(t).length;}
 function makeCategoryButton(t,label,count,selected,container){
  const b=document.createElement('button'); b.type='button'; b.className='topic-btn'; b.setAttribute('aria-pressed',String(selected)); b.setAttribute('aria-label',`${label} (${count})`);
@@ -820,14 +1053,14 @@ function makeCategoryButton(t,label,count,selected,container){
 }
 function drawCategoryButtons(){
  const main=$('topicButtons');main.replaceChildren();
- const groups=deck.number===5?[test5TranslationTopics,test5FutureTopics]:[participleTopics,grammarTopics];
+ const groups=deck===decks.final?[test5FutureTopics,finalConjugationTopics,finalNounTopics,finalParticipleTopics]:deck.number===5?[test5TranslationTopics,test5FutureTopics]:[participleTopics,grammarTopics];
  const subtopics=groups.find(group=>group.some(([key])=>key===topic))||[];
  const selectedMain=subtopics[0]?.[0]||topic;
- const categories=categoriesByTest[deck.number]||[...mainTopics,['practice',practiceLabel()]];
+ const categories=deck===decks.final?finalTopics:categoriesByTest[deck.number]||[...mainTopics,['practice',practiceLabel()]];
  for(const [t,label] of categories){const count=countCategory(t);if(!count)continue;makeCategoryButton(t,label,count,selectedMain===t,main);}
  const showSub=subtopics.some(([t])=>t!==selectedMain&&countCategory(t)>0);
  $('grammarGroup').hidden=!showSub;
- const groupLabel={translation:'translation',participle:'participle',future:'future verb'}[selectedMain]||'grammar';
+ const groupLabel={translation:'translation',participle:'participle',future:'future verb',conjugation:'present conjugation',nounagreement:'noun / adjective'}[selectedMain]||'grammar';
  $('subtopicLabel').textContent=`Choose ${groupLabel} practice`;
  const sub=$('grammarButtons');sub.replaceChildren();
  sub.setAttribute('aria-label',`${groupLabel} practice`);
@@ -835,17 +1068,17 @@ function drawCategoryButtons(){
  const name=section==='all'?`all sections (${deck.range})`:sectionNames[section];
  const category=categories.find(([t])=>t===topic)?.[1]||subtopics.find(([t])=>t===topic)?.[1]||'All material';
  const count=countCategory(topic);
- $('filterSummary').textContent=`Studying ${name} · ${category} · ${count} card${count===1?'':'s'}. ${topic==='practice'||(deck.number>=4&&topic==='translation')?`Greek → English: ${deck.focus}. Sources use the repository’s 2nd edition.`:'Choose another category above without changing your section.'}`;
+ $('filterSummary').textContent=`Studying ${name} · ${category} · ${count} card${count===1?'':'s'}. ${topic==='practice'||((deck.number>=4||deck===decks.final)&&topic==='translation')?`Greek → English: ${deck.focus}. Sources use the repository’s 2nd edition.`:'Choose another category above without changing your section.'}`;
 }
 
 function selectDeck(id){
  deck=decks[id];
  for(const key of Object.keys(decks))$(key).setAttribute('aria-pressed',String(key===id));
- $('eyebrow').textContent=`GRK 101 · ${deck.date} test`;
- $('deckTitle').textContent=`Athenaze Test ${deck.number} · Study Deck`;
+ $('eyebrow').textContent=deck.title?'GRK 101 · Cumulative review':`GRK 101 · ${deck.date} test`;
+ $('deckTitle').textContent=`Athenaze ${deck.title||`Test ${deck.number}`} · Study Deck`;
  $('deckDescription').textContent=deck.description;
  $('references').textContent=deck.references;
- document.title=`Athenaze · Test ${deck.number} Study Deck`;
+ document.title=`Athenaze · ${deck.title||`Test ${deck.number}`} Study Deck`;
  const picker=$('section');picker.replaceChildren();
  for(const [value,label] of [['all',`All sections · ${deck.range}`],...deck.sections.map(key=>[key,`${sectionNames[key]} only`])]){
   const option=document.createElement('option');option.value=value;option.textContent=label;picker.append(option);
@@ -863,7 +1096,7 @@ function render(){let relevant=filtered(),known=relevant.filter(c=>ratings[c.id]
  $('progress').style.width=(relevant.length?100*known/relevant.length:0)+'%';
  $('review').textContent=missedOnly?'← All selected cards':`Review missed (${misses})`;$('review').setAttribute('aria-pressed',String(missedOnly));
  $('notice').textContent=missedOnly?(display.length?`${display.length} missed card${display.length===1?'':'s'} left. ✓ removes a card; × keeps it in the queue.`:(finished?'All missed cards mastered.':'No missed cards in this selection.')):'Mark × Didn’t know to add a card to review.';
- $('chips').innerHTML='';for(let [k,label] of [['vocab','Vocabulary'],['middle','Middle verbs'],['participle','Participles'],['future','Future forms'],['noun','Noun forms'],['identify','Noun identification'],['grammar','Grammar'],['translation','Translation']]){let n=relevant.filter(c=>c.topic===k).length;if(!n)continue;let el=document.createElement('span');el.className='chip';el.textContent=`${label}: ${n}`;$('chips').append(el);}
+ $('chips').innerHTML='';for(let [k,label] of [['vocab','Vocabulary'],['middle','Middle verbs'],['participle','Participles'],['future','Future forms'],['conjugation','Present conjugation'],['nounagreement','Noun / adjective agreement'],['noun','Noun forms'],['identify','Noun identification'],['grammar','Grammar'],['translation','Translation']]){let n=relevant.filter(c=>c.topic===k).length;if(!n)continue;let el=document.createElement('span');el.className='chip';el.textContent=`${label}: ${n}`;$('chips').append(el);}
  for(let id of ['prev','flip','next','missed','known','shuffle'])$(id).disabled=!display.length;
  if(!display.length){$('card').disabled=true;$('position').textContent='0 cards';$('category').textContent=missedOnly?'Missed review complete':'Empty selection';$('status').textContent='Change the filters to continue';$('minilabel').textContent='';$('maintext').textContent=missedOnly?(finished?'All caught up!':'No missed cards yet'):'No cards for these filters';$('secondary').textContent=missedOnly?'You can return to all selected cards.':'Choose a different section or category.';$('source').textContent='';$('extra').textContent='';$('card').classList.remove('answer');return;}
  if(index>=display.length)index=0;

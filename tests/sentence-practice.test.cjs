@@ -29,6 +29,171 @@ function load(saved = {}) {
 }
 const label = 'Test 3 practice sentences';
 
+test('Final Exam follows the six announced sections and vocabulary scope', () => {
+  const app = load();
+  app.elements.final.click();
+  assert.equal(app.elements.final.attributes['aria-pressed'], 'true');
+  assert.equal(app.elements.deckTitle.textContent, 'Athenaze Final Exam · Study Deck');
+  assert.doesNotMatch(app.elements.eyebrow.textContent, /undefined|December/);
+  assert.deepEqual(app.elements.topicButtons.children.map(b => b.children[0].textContent), [
+    'All material','I · Vocabulary','II · Future forms','III · Present conjugation',
+    'IV · Noun / adjective agreement','V · Participle agreement','VI · Greek → English',
+  ]);
+  const cards = JSON.parse(app.read('JSON.stringify(finalCards)'));
+  assert.equal(cards.length, 1201);
+  assert.equal(new Set(cards.map(c => c.id)).size, cards.length);
+  const vocabulary = cards.filter(c => c.topic === 'vocab');
+  assert.equal(vocabulary.length, 226);
+  assert.equal(vocabulary.filter(c => c.section === '5a').length, 26);
+  assert.equal(vocabulary.filter(c => c.section === '5b').length, 20);
+  assert.ok(vocabulary.every(c => /^(?:[5-9][ab]|10[ab])$/.test(c.section)));
+  assert.equal(cards.filter(c => c.topic === 'translation').length, 277);
+  assert.ok(cards.some(c => c.topic === 'translation' && c.section === 'foundation'));
+  assert.ok(!cards.some(c => c.topic === 'translation' && c.subtopic === 'phrases'));
+  assert.match(app.elements.references.textContent, /Study Guide is not in the repository/);
+  assert.match(app.elements.references.textContent, /bonus section.*not specified/);
+});
+
+test('Final Exam conjugation gives full paradigms and individual forms for all six named verbs', () => {
+  const app = load();
+  app.elements.final.click();
+  app.button('III · Present conjugation').click();
+  const choose = label => app.elements.grammarButtons.children.find(b => b.children[0].textContent === label).click();
+  choose('Full present paradigms');
+  assert.equal(app.read('display.length'), 6);
+  const expected = {
+    'λύω':['λύω','λύεις','λύει','λύομεν','λύετε','λύουσι(ν)','λύειν','λῦε','λύετε'],
+    'φιλέω':['φιλῶ','φιλεῖς','φιλεῖ','φιλοῦμεν','φιλεῖτε','φιλοῦσι(ν)','φιλεῖν','φίλει','φιλεῖτε'],
+    'τιμάω':['τιμῶ','τιμᾷς','τιμᾷ','τιμῶμεν','τιμᾶτε','τιμῶσι(ν)','τιμᾶν','τίμα','τιμᾶτε'],
+    'ἔρχομαι':['ἔρχομαι','ἔρχει / ἔρχῃ','ἔρχεται','ἐρχόμεθα','ἔρχεσθε','ἔρχονται','ἰέναι','ἴθι','ἴτε'],
+    'ἡγέομαι':['ἡγοῦμαι','ἡγεῖ / ἡγῇ','ἡγεῖται','ἡγούμεθα','ἡγεῖσθε','ἡγοῦνται','ἡγεῖσθαι','ἡγοῦ','ἡγεῖσθε'],
+    'θεάομαι':['θεῶμαι','θεᾷ','θεᾶται','θεώμεθα','θεᾶσθε','θεῶνται','θεᾶσθαι','θεῶ','θεᾶσθε'],
+  };
+  const cards = JSON.parse(app.read('JSON.stringify(display)'));
+  for (const [lemma, forms] of Object.entries(expected)) {
+    const card = cards.find(c => c.front.startsWith(`Write the full present conjugation of ${lemma}.`));
+    assert.ok(card, lemma);
+    assert.deepEqual(card.back.split('\n').map(line => line.split(' · ')[1]), forms);
+    if (lemma === 'ἔρχομαι') assert.match(card.note, /Attic uses ἰέναι, ἴθι, and ἴτε/);
+  }
+  app.elements.flip.click();
+  assert.equal(app.elements.maintext.textContent.split('\n').length, 9);
+  choose('Individual present forms');
+  assert.equal(app.read('display.length'), 54);
+  app.elements.missed.click(); app.elements.review.click();
+  assert.equal(app.read('display.length'), 1);
+  app.elements.known.click();
+  assert.equal(app.elements.card.disabled, true);
+});
+
+test('Final Exam noun and adjective agreement covers all declensions and irregular models', () => {
+  const app = load();
+  const cards = JSON.parse(app.read('JSON.stringify(finalCards.filter(c => c.topic === "nounagreement"))'));
+  assert.equal(cards.length, 389);
+  assert.deepEqual([...new Set(cards.map(c => c.subtopic))].sort(), ['firstdeclension','seconddeclension','thirddeclension']);
+  const nouns = ['κρήνη','ὑδρία','μέλιττα','μάχαιρα','δεσπότης','νεανίας','ἀγρός','ἔργον','δένδρον','ὁδός','παρθένος',
+    'φύλαξ','αἴξ','παῖς','ὄνομα','χειμών','κύων','κλώψ','ῥήτωρ','πατήρ','μήτηρ','θυγάτηρ','ἀνήρ','χείρ','γυνή',
+    'γέρων','πόλις','ἄστυ','βασιλεύς','ναῦς','βοῦς'];
+  for (const noun of nouns) {
+    const matching = cards.filter(c => c.front.endsWith(`(${noun})`));
+    assert.ok(matching.length >= 8, noun);
+    for (const number of ['singular','plural']) {
+      for (const grammaticalCase of ['nominative','genitive','dative','accusative']) {
+        assert.ok(matching.some(c => c.note.includes(number) && c.note.includes(grammaticalCase)), `${noun} ${grammaticalCase} ${number}`);
+      }
+    }
+  }
+  const examples = {
+    'τῆς (μέγας) (χείρ)':'τῆς μεγάλης χειρός',
+    'τοῦ (πολύς) (ἔργον)':'τοῦ πολλοῦ ἔργου',
+    'τῇ (σώφρων) (παρθένος)':'τῇ σώφρονι παρθένῳ',
+    'τὰ (μέγας) (ἔργον)':'τὰ μεγάλα ἔργα',
+    'ταῖς (πᾶς) (παρθένος)':'ταῖς πάσαις παρθένοις',
+    'τὸ (εἷς) (ἔργον)':'τὸ ἓν ἔργον',
+    'ταῖς (τέτταρες) (γυνή)':'ταῖς τέτταρσι(ν) γυναιξί(ν)',
+  };
+  for (const [front,back] of Object.entries(examples)) assert.equal(cards.find(c => c.front === front)?.back, back, front);
+  for (const [lemma, ending] of [['ναῦς','νηί'],['γυνή','γυναιξί(ν)'],['ἀνήρ','ἀνδράσι(ν)'],['πατήρ','πατρός'],['πόλις','πόλεων'],['βοῦς','βοΐ']]) {
+    assert.ok(cards.some(c => c.front.endsWith(`(${lemma})`) && c.back.endsWith(ending)), lemma);
+  }
+});
+
+test('Final Exam participles return whole phrases and identify ambiguous neuter cases', () => {
+  const app = load();
+  const cards = JSON.parse(app.read('JSON.stringify(finalCards.filter(c => c.topic === "participle"))'));
+  assert.equal(cards.length, 198);
+  assert.equal(new Set(cards.map(c => c.front)).size, cards.length);
+  const examples = {
+    'τῆς παρθένου (βαδίζω)':'τῆς παρθένου βαδιζούσης',
+    'τῆς παρθένου (θεάομαι)':'τῆς παρθένου θεωμένης',
+    'τοῖς παισί(ν) (ἡγέομαι)':'τοῖς παισί(ν) ἡγουμένοις',
+    'τῶν παρθένων (τιμάω)':'τῶν παρθένων τιμωσῶν',
+    'τῇ παρθένῳ (φιλέω)':'τῇ παρθένῳ φιλούσῃ',
+    'τοῦ παιδίου (λύομαι)':'τοῦ παιδίου λυομένου',
+    'τὸ παιδίον (εἰμί)':'τὸ παιδίον ὄν',
+    'τῆς παρθένου (ἔρχομαι)':'τῆς παρθένου ἰούσης',
+  };
+  for (const [front,back] of Object.entries(examples)) assert.equal(cards.find(c => c.front.split('\n')[0] === front)?.back, back, front);
+  assert.match(cards.find(c => c.front.startsWith('τὸ παιδίον (λύω)')).note, /nominative or accusative singular/);
+  assert.ok(cards.filter(c => c.subtopic === 'middleagreement').length > 0);
+  assert.ok(cards.filter(c => c.subtopic === 'activeagreement').length > 0);
+});
+
+test('Final Exam filters and shared ratings work across decks and reloads', () => {
+  const app = load();
+  app.elements.final.click();
+  const sections = JSON.parse(app.read('JSON.stringify(deck.sections)'));
+  for (const section of ['all',...sections]) {
+    app.elements.section.listeners.change({target:{value:section}});
+    for (const button of [...app.elements.topicButtons.children]) {
+      button.click();
+      assert.ok(app.read('display.length') > 0);
+      assert.ok(app.read('display.every(c => section === "all" || c.section === section)'));
+      assert.equal(app.button(button.children[0].textContent).attributes['aria-pressed'], 'true');
+      app.elements.flip.click();
+      assert.equal(app.elements.maintext.textContent, app.read('display[index].back'));
+    }
+  }
+  app.elements.section.listeners.change({target:{value:'all'}});
+  app.button('II · Future forms').click();
+  const choose = label => app.elements.grammarButtons.children.find(b => b.children[0].textContent === label).click();
+  choose('Learn the rules');
+  assert.equal(app.read('display.length'), 18);
+  const sharedId = app.read('display[0].id');
+  app.elements.missed.click();
+  choose('Memorize the extra piece');
+  assert.equal(app.read('display.length'), 33);
+  assert.equal(app.elements.review.textContent, 'Review missed (0)');
+  app.elements.test5.click();
+  app.button('Future verb forms').click();
+  choose('Learn the rules'); app.elements.review.click();
+  assert.equal(app.read('display.length'), 1);
+  assert.equal(app.read('display[0].id'), sharedId);
+  const reloaded = load(app.saved);
+  reloaded.elements.final.click();
+  reloaded.button('II · Future forms').click(); reloaded.elements.review.click();
+  assert.equal(reloaded.read('display[0].id'), sharedId);
+  reloaded.elements.known.click();
+  assert.equal(reloaded.elements.card.disabled, true);
+});
+
+test('shared final questions retain the same identity and all final cards have usable content', () => {
+  const app = load();
+  assert.ok(app.read('finalCards.filter(c => !c.id.startsWith("final-")).every(c => [...allCards,...laterCards,...test5Cards].includes(c))'));
+  const all = JSON.parse(app.read('JSON.stringify(Object.values(decks).flatMap(d => d.cards))'));
+  const byId = new Map();
+  for (const card of all) {
+    if (byId.has(card.id)) assert.deepEqual(card, byId.get(card.id), card.id);
+    byId.set(card.id, card);
+  }
+  const cards = JSON.parse(app.read('JSON.stringify(finalCards)'));
+  for (const c of cards) {
+    for (const key of ['id','front','back','section','topic','source','note']) assert.ok(c[key], `${c.id} ${key}`);
+    assert.doesNotMatch(c.front+c.back+c.note, /undefined|\uFFFD|\?{3,}/u);
+    assert.match(c.front, /[\u0370-\u03ff\u1f00-\u1fff]/u);
+  }
+});
+
 test('sentence cards cover only the announced test topics in Greek-to-English form', () => {
   const app = load();
   const cards = JSON.parse(app.read('JSON.stringify(allCards)'));
@@ -381,7 +546,7 @@ test('Test 5 future groups match the supplied 18/33 split and keep their own mis
 test('Test 5 translation practice follows the assigned homework and chapter readings', () => {
   const app = load();
   const cards = JSON.parse(app.read('JSON.stringify(test5Cards)'));
-  const allIds = JSON.parse(app.read('JSON.stringify(Object.values(decks).flatMap(deck => deck.cards).map(card => card.id))'));
+  const allIds = JSON.parse(app.read('JSON.stringify([allCards,laterCards,test5Cards].flat().map(card => card.id))'));
   assert.equal(new Set(allIds).size, allIds.length);
   assert.equal(cards.length, 205);
   assert.deepEqual([...new Set(cards.map(card => card.topic))].sort(), ['future','translation','vocab']);
