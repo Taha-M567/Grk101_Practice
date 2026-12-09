@@ -29,6 +29,124 @@ function load(saved = {}) {
 }
 const label = 'Test 3 practice sentences';
 
+test('Final Exam vocabulary partitions at 6α and keeps independent review queues', () => {
+  const app = load();
+  app.elements.final.click();
+  app.button('I · Vocabulary').click();
+  const choose = label => app.elements.grammarButtons.children.find(b => b.children[0].textContent === label).click();
+  choose('Before 6α · 5α–5β');
+  assert.equal(app.read('display.length'), 46);
+  assert.ok(app.read('display.every(c => c.topic === "vocab" && ["5a","5b"].includes(c.section))'));
+  const earlyIds = JSON.parse(app.read('JSON.stringify(display.map(c => c.id))'));
+  const earlyMiss = app.read('display[0].id');
+  app.elements.missed.click();
+  choose('6α onward · 6α–10β');
+  assert.equal(app.read('display.length'), 180);
+  assert.ok(app.read('display.some(c => c.section === "6a")'));
+  assert.ok(app.read('display.every(c => c.topic === "vocab" && !["5a","5b"].includes(c.section))'));
+  const laterIds = JSON.parse(app.read('JSON.stringify(display.map(c => c.id))'));
+  assert.equal(new Set([...earlyIds,...laterIds]).size, 226);
+  assert.equal(app.button('I · Vocabulary').attributes['aria-pressed'], 'true');
+  assert.equal(app.elements.review.textContent, 'Review missed (0)');
+  const laterMiss = app.read('display[0].id');
+  app.elements.missed.click(); app.elements.review.click();
+  assert.equal(app.read('display.length'), 1);
+  assert.equal(app.read('display[0].id'), laterMiss);
+  choose('Before 6α · 5α–5β'); app.elements.review.click();
+  assert.equal(app.read('display.length'), 1);
+  assert.equal(app.read('display[0].id'), earlyMiss);
+  const reloaded = load(app.saved);
+  reloaded.elements.final.click(); reloaded.button('I · Vocabulary').click();
+  reloaded.elements.review.click();
+  assert.equal(reloaded.read('display.length'), 2);
+  reloaded.elements.test3.click(); reloaded.button('Vocabulary').click(); reloaded.elements.review.click();
+  assert.equal(reloaded.read('display[0].id'), laterMiss);
+  for (const [section,visible,hidden,count] of [
+    ['5a','Before 6α · 5α–5β','6α onward · 6α–10β',26],
+    ['5b','Before 6α · 5α–5β','6α onward · 6α–10β',20],
+    ['6a','6α onward · 6α–10β','Before 6α · 5α–5β',null],
+  ]) {
+    app.elements.section.listeners.change({target:{value:section}});
+    app.button('I · Vocabulary').click(); choose(visible);
+    assert.ok(app.read('display.every(c => c.section === section)'));
+    assert.ok(!app.elements.grammarButtons.children.some(b => b.children[0].textContent === hidden));
+    if (count) assert.equal(app.read('display.length'), count);
+  }
+});
+
+test('Study Guide is linked on the final deck and has complete cumulative review groups', () => {
+  const app = load();
+  assert.equal(app.elements.studyGuideLink.hidden, true);
+  app.elements.final.click();
+  assert.equal(app.elements.studyGuideLink.hidden, false);
+  const href = html.match(/id="studyGuideLink"[^>]*><a href="([^"]+)"/)[1];
+  const source = path.join(__dirname,'..',decodeURIComponent(href));
+  assert.ok(fs.existsSync(source));
+  assert.equal(fs.readFileSync(source).subarray(0,4).toString(), '%PDF');
+  app.button('Study guide review').click();
+  assert.equal(app.read('display.length'), 186);
+  for (const button of [...app.elements.grammarButtons.children]) {
+    button.click();
+    assert.ok(app.read('display.length') > 0);
+    assert.ok(app.read('display.every(c => c.topic === "grammar")'));
+    app.elements.flip.click();
+    assert.ok(app.elements.maintext.textContent);
+  }
+  const nouns = JSON.parse(app.read('JSON.stringify(finalCards.filter(c => c.subtopic === "guidenouns"))'));
+  assert.equal(nouns.length, 32);
+  for (const card of nouns) {
+    assert.equal(card.back.split('\n').length, 10);
+    assert.match(card.back, /vocative singular · /);
+    assert.match(card.back, /vocative plural · /);
+  }
+  for (const [lemma,vocative] of [['δεσπότης','δέσποτα'],['παῖς','παῖ'],['γυνή','γύναι'],['πατήρ','πάτερ'],['μήτηρ','μῆτερ'],['ναῦς','ναῦ']]) {
+    assert.ok(nouns.find(c => c.front.startsWith(`${lemma} ·`)).back.includes(`vocative singular · ${vocative}\n`));
+  }
+  const verbs = JSON.parse(app.read('JSON.stringify(finalCards.filter(c => c.subtopic === "guideverbs"))'));
+  assert.match(verbs.find(c => c.front.startsWith('πλέω · present')).back, /1st plural indicative · πλέομεν/);
+  assert.match(verbs.find(c => c.front.startsWith('εἰμί · future')).back, /3rd singular indicative · ἔσται/);
+  for (const lemma of ['λύω','λύομαι','εἰμί','κομίζω','ἐλαύνω']) {
+    const card = verbs.find(c => c.front.startsWith(`${lemma} · future forms`));
+    assert.ok(card, lemma);
+    assert.equal(card.back.split('\n').length, 7);
+    assert.doesNotMatch(card.back, /imperative/);
+  }
+  app.elements.test4.click();
+  assert.equal(app.elements.studyGuideLink.hidden, true);
+});
+
+test('Study Guide adds possessive agreement, future participles, and relevant sentence practice', () => {
+  const app = load();
+  const cards = JSON.parse(app.read('JSON.stringify(finalCards)'));
+  const examples = {
+    'τοῦ (ἐμός) (παῖς)':'τοῦ ἐμοῦ παιδός',
+    'τῇ (σός) (παρθένος)':'τῇ σῇ παρθένῳ',
+    'τὰ (αὐτός) (ἔργον)':'τὰ αὐτὰ ἔργα',
+    'τῶν (ἡμέτερος) (παρθένος)':'τῶν ἡμετέρων παρθένων',
+    'τοῖς (ὑμέτερος) (ἔργον)':'τοῖς ὑμετέροις ἔργοις',
+    'τῇ (καλός) (νῆσος)':'τῇ καλῇ νήσῳ',
+  };
+  for (const [front,back] of Object.entries(examples)) assert.equal(cards.find(c => c.front === front)?.back, back, front);
+  const future = cards.filter(c => c.subtopic === 'futureagreement');
+  assert.equal(future.length, 66);
+  for (const [front,back] of [
+    ['τῆς παρθένου (λύω)','τῆς παρθένου λυσούσης'],
+    ['τὸ παιδίον (λύω)','τὸ παιδίον λῦσον'],
+    ['τοῖς παισί(ν) (ἀκούω)','τοῖς παισί(ν) ἀκουσομένοις'],
+    ['τῆς παρθένου (κομίζω)','τῆς παρθένου κομιούσης'],
+  ]) assert.equal(future.find(c => c.front.split('\n')[0] === front)?.back, back, front);
+  assert.ok(future.every(c => c.front.includes('Supply the future') && c.source.includes('Study Guide §2A2')));
+  const sentences = cards.filter(c => c.subtopic === 'guidesentences');
+  assert.equal(sentences.length, 20);
+  assert.equal(sentences.filter(c => c.source.includes('Exercise 9η,')).length, 13);
+  assert.ok(sentences.some(c => c.front.includes('ἐμὸς κύων')));
+  assert.ok(sentences.some(c => c.front.includes('ἀκουσόμενοι')));
+  const saved = {'athenaze-test3-comprehensive-v2':JSON.stringify({c182:false})};
+  const review = load(saved);
+  review.elements.final.click(); review.button('Study guide review').click(); review.elements.review.click();
+  assert.equal(review.read('display[0].id'), 'c182');
+});
+
 test('Final Exam follows the six announced sections and vocabulary scope', () => {
   const app = load();
   app.elements.final.click();
@@ -37,20 +155,20 @@ test('Final Exam follows the six announced sections and vocabulary scope', () =>
   assert.doesNotMatch(app.elements.eyebrow.textContent, /undefined|December/);
   assert.deepEqual(app.elements.topicButtons.children.map(b => b.children[0].textContent), [
     'All material','I · Vocabulary','II · Future forms','III · Present conjugation',
-    'IV · Noun / adjective agreement','V · Participle agreement','VI · Greek → English',
+    'IV · Noun / adjective agreement','V · Participle agreement','VI · Greek → English','Study guide review',
   ]);
   const cards = JSON.parse(app.read('JSON.stringify(finalCards)'));
-  assert.equal(cards.length, 1201);
+  assert.equal(cards.length, 1591);
   assert.equal(new Set(cards.map(c => c.id)).size, cards.length);
   const vocabulary = cards.filter(c => c.topic === 'vocab');
   assert.equal(vocabulary.length, 226);
   assert.equal(vocabulary.filter(c => c.section === '5a').length, 26);
   assert.equal(vocabulary.filter(c => c.section === '5b').length, 20);
   assert.ok(vocabulary.every(c => /^(?:[5-9][ab]|10[ab])$/.test(c.section)));
-  assert.equal(cards.filter(c => c.topic === 'translation').length, 277);
+  assert.equal(cards.filter(c => c.topic === 'translation').length, 297);
   assert.ok(cards.some(c => c.topic === 'translation' && c.section === 'foundation'));
   assert.ok(!cards.some(c => c.topic === 'translation' && c.subtopic === 'phrases'));
-  assert.match(app.elements.references.textContent, /Study Guide is not in the repository/);
+  assert.match(app.elements.references.textContent, /Study Guide is linked above/);
   assert.match(app.elements.references.textContent, /bonus section.*not specified/);
 });
 
@@ -89,11 +207,11 @@ test('Final Exam conjugation gives full paradigms and individual forms for all s
 test('Final Exam noun and adjective agreement covers all declensions and irregular models', () => {
   const app = load();
   const cards = JSON.parse(app.read('JSON.stringify(finalCards.filter(c => c.topic === "nounagreement"))'));
-  assert.equal(cards.length, 389);
+  assert.equal(cards.length, 507);
   assert.deepEqual([...new Set(cards.map(c => c.subtopic))].sort(), ['firstdeclension','seconddeclension','thirddeclension']);
   const nouns = ['κρήνη','ὑδρία','μέλιττα','μάχαιρα','δεσπότης','νεανίας','ἀγρός','ἔργον','δένδρον','ὁδός','παρθένος',
     'φύλαξ','αἴξ','παῖς','ὄνομα','χειμών','κύων','κλώψ','ῥήτωρ','πατήρ','μήτηρ','θυγάτηρ','ἀνήρ','χείρ','γυνή',
-    'γέρων','πόλις','ἄστυ','βασιλεύς','ναῦς','βοῦς'];
+    'γέρων','πόλις','ἄστυ','βασιλεύς','ναῦς','βοῦς','νῆσος'];
   for (const noun of nouns) {
     const matching = cards.filter(c => c.front.endsWith(`(${noun})`));
     assert.ok(matching.length >= 8, noun);
@@ -113,7 +231,7 @@ test('Final Exam noun and adjective agreement covers all declensions and irregul
     'ταῖς (τέτταρες) (γυνή)':'ταῖς τέτταρσι(ν) γυναιξί(ν)',
   };
   for (const [front,back] of Object.entries(examples)) assert.equal(cards.find(c => c.front === front)?.back, back, front);
-  for (const [lemma, ending] of [['ναῦς','νηί'],['γυνή','γυναιξί(ν)'],['ἀνήρ','ἀνδράσι(ν)'],['πατήρ','πατρός'],['πόλις','πόλεων'],['βοῦς','βοΐ']]) {
+  for (const [lemma, ending] of [['ναῦς','νηΐ'],['γυνή','γυναιξί(ν)'],['ἀνήρ','ἀνδράσι(ν)'],['πατήρ','πατρός'],['πόλις','πόλεων'],['βοῦς','βοΐ']]) {
     assert.ok(cards.some(c => c.front.endsWith(`(${lemma})`) && c.back.endsWith(ending)), lemma);
   }
 });
@@ -121,7 +239,7 @@ test('Final Exam noun and adjective agreement covers all declensions and irregul
 test('Final Exam participles return whole phrases and identify ambiguous neuter cases', () => {
   const app = load();
   const cards = JSON.parse(app.read('JSON.stringify(finalCards.filter(c => c.topic === "participle"))'));
-  assert.equal(cards.length, 198);
+  assert.equal(cards.length, 264);
   assert.equal(new Set(cards.map(c => c.front)).size, cards.length);
   const examples = {
     'τῆς παρθένου (βαδίζω)':'τῆς παρθένου βαδιζούσης',
@@ -137,6 +255,13 @@ test('Final Exam participles return whole phrases and identify ambiguous neuter 
   assert.match(cards.find(c => c.front.startsWith('τὸ παιδίον (λύω)')).note, /nominative or accusative singular/);
   assert.ok(cards.filter(c => c.subtopic === 'middleagreement').length > 0);
   assert.ok(cards.filter(c => c.subtopic === 'activeagreement').length > 0);
+  const saved = {'athenaze-test3-comprehensive-v2':JSON.stringify({'final-participle-1n744h2':false})};
+  const retained = load(saved);
+  retained.elements.final.click(); retained.button('V · Participle agreement').click(); retained.elements.review.click();
+  assert.equal(retained.read('display.length'), 1);
+  assert.match(retained.elements.maintext.textContent, /^τοῦ παιδὸς \(λύω\)/);
+  retained.elements.flip.click();
+  assert.equal(retained.elements.maintext.textContent, 'τοῦ παιδὸς λύοντος');
 });
 
 test('Final Exam filters and shared ratings work across decks and reloads', () => {
@@ -188,9 +313,10 @@ test('shared final questions retain the same identity and all final cards have u
   }
   const cards = JSON.parse(app.read('JSON.stringify(finalCards)'));
   for (const c of cards) {
-    for (const key of ['id','front','back','section','topic','source','note']) assert.ok(c[key], `${c.id} ${key}`);
-    assert.doesNotMatch(c.front+c.back+c.note, /undefined|\uFFFD|\?{3,}/u);
-    assert.match(c.front, /[\u0370-\u03ff\u1f00-\u1fff]/u);
+    for (const key of ['id','front','back','section','topic','source']) assert.ok(c[key], `${c.id} ${key}`);
+    assert.equal(typeof c.note, 'string');
+    assert.doesNotMatch(c.front+c.back+c.note, /undefined|NaN|\uFFFD|\?{3,}/u);
+    if (c.topic !== 'grammar') assert.match(c.front, /[\u0370-\u03ff\u1f00-\u1fff]/u);
   }
 });
 
