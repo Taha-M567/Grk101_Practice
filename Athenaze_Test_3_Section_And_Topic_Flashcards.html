@@ -1141,6 +1141,13 @@ for(const [section,front,back,source] of guideSentences){
 const finalTopicOrder=['vocab','future','conjugation','nounagreement','participle','translation','grammar'];
 const finalSectionOrder=['foundation','5a','5b','6a','6b','7a','7b','8a','8b','9a','9b','10a','10b'];
 finalCards.sort((a,b)=>finalTopicOrder.indexOf(a.topic)-finalTopicOrder.indexOf(b.topic)||finalSectionOrder.indexOf(a.section)-finalSectionOrder.indexOf(b.section));
+// Keep the earliest chapter's copy only when both prompt and answer match exactly.
+const finalVocabularySeen=new Set();
+for(const card of finalCards.filter(c=>c.topic==='vocab')){
+ const key=JSON.stringify([card.front,card.back]);
+ if(finalVocabularySeen.has(key))finalCards.splice(finalCards.indexOf(card),1);
+ else finalVocabularySeen.add(key);
+}
 const decks={
  test3:{number:3,date:'November 9',range:'6α–7α',sections:['6a','6b','7a'],cards:allCards,
   description:'Chapters 6α, 6β, 7α · Greek vocabulary, middle/deponent verbs, 3rd declension, and translation',
