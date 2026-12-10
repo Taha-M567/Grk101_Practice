@@ -29,25 +29,29 @@ function load(saved = {}) {
 }
 const label = 'Test 3 practice sentences';
 
-test('Final Exam removes only exact vocabulary pairs and preserves the original test decks', () => {
+test('Final Exam removes exact and equivalent vocabulary while preserving distinct meanings', () => {
   const app = load();
   const vocabulary = JSON.parse(app.read('JSON.stringify(finalCards.filter(c => c.topic === "vocab"))'));
   const pair = c => JSON.stringify([c.front,c.back]);
   assert.equal(new Set(vocabulary.map(pair)).size, vocabulary.length);
-  const removed = ['t5-10b-vocab-2','t5-10a-vocab-2','t5-10a-vocab-3','t5-10a-vocab-4'];
+  const equivalents = {
+    't5-10b-vocab-2':'c001','t5-10a-vocab-2':'c016','t5-10a-vocab-3':'c012','t5-10a-vocab-4':'t4-8a-v5',
+    't5-10b-vocab-3':'final-vocab-2pwf6y','t5-10b-vocab-9':'final-vocab-jmxt0d',
+    't4-9a-v13':'final-vocab-1qf5yil','t5-10a-vocab-1':'c004','t4-8a-v3':'c005',
+  };
+  const removed = Object.keys(equivalents);
   const originals = JSON.parse(app.read('JSON.stringify([...allCards,...laterCards,...test5Cards].filter(c => c.topic === "vocab"))'));
   assert.deepEqual(originals.filter(c => !vocabulary.some(kept => kept.id === c.id)).map(c => c.id).sort(), removed.sort());
-  for (const id of removed) {
-    const original = originals.find(c => c.id === id);
-    const kept = vocabulary.filter(c => pair(c) === pair(original));
-    assert.equal(kept.length, 1);
-    assert.equal(kept[0].front, original.front);
-    assert.equal(kept[0].back, original.back);
+  for (const [duplicateId,retainedId] of Object.entries(equivalents)) {
+    assert.ok(originals.some(c => c.id === duplicateId));
+    assert.ok(vocabulary.some(c => c.id === retainedId));
   }
   for (const front of ['ἀποφεύγω','τύπτω','ἐπί + dative / accusative','ἀφικνέομαι']) {
     const variants = vocabulary.filter(c => c.front === front);
-    assert.equal(variants.length, 2, front);
-    assert.notEqual(variants[0].back, variants[1].back);
+    assert.equal(variants.length, 1, front);
+  }
+  for (const id of ['t4-8a-v9','t4-9a-v8','t5-9b-vocab-5','t5-9b-vocab-13']) {
+    assert.ok(vocabulary.some(c => c.id === id), id);
   }
   assert.equal(app.read('allCards.length'), 338);
   assert.equal(app.read('laterCards.length'), 500);
@@ -71,11 +75,11 @@ test('Final Exam vocabulary partitions at 6α and keeps independent review queue
   const earlyMiss = app.read('display[0].id');
   app.elements.missed.click();
   choose('6α onward · 6α–10β');
-  assert.equal(app.read('display.length'), 176);
+  assert.equal(app.read('display.length'), 171);
   assert.ok(app.read('display.some(c => c.section === "6a")'));
   assert.ok(app.read('display.every(c => c.topic === "vocab" && !["5a","5b"].includes(c.section))'));
   const laterIds = JSON.parse(app.read('JSON.stringify(display.map(c => c.id))'));
-  assert.equal(new Set([...earlyIds,...laterIds]).size, 222);
+  assert.equal(new Set([...earlyIds,...laterIds]).size, 217);
   assert.equal(app.button('I · Vocabulary').attributes['aria-pressed'], 'true');
   assert.equal(app.elements.review.textContent, 'Review missed (0)');
   const laterMiss = app.read('display[0].id');
@@ -188,10 +192,10 @@ test('Final Exam follows the six announced sections and vocabulary scope', () =>
     'IV · Noun / adjective agreement','V · Participle agreement','VI · Greek → English','Study guide review',
   ]);
   const cards = JSON.parse(app.read('JSON.stringify(finalCards)'));
-  assert.equal(cards.length, 1587);
+  assert.equal(cards.length, 1582);
   assert.equal(new Set(cards.map(c => c.id)).size, cards.length);
   const vocabulary = cards.filter(c => c.topic === 'vocab');
-  assert.equal(vocabulary.length, 222);
+  assert.equal(vocabulary.length, 217);
   assert.equal(vocabulary.filter(c => c.section === '5a').length, 26);
   assert.equal(vocabulary.filter(c => c.section === '5b').length, 20);
   assert.ok(vocabulary.every(c => /^(?:[5-9][ab]|10[ab])$/.test(c.section)));

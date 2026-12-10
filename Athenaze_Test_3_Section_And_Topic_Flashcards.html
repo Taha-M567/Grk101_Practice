@@ -1141,10 +1141,18 @@ for(const [section,front,back,source] of guideSentences){
 const finalTopicOrder=['vocab','future','conjugation','nounagreement','participle','translation','grammar'];
 const finalSectionOrder=['foundation','5a','5b','6a','6b','7a','7b','8a','8b','9a','9b','10a','10b'];
 finalCards.sort((a,b)=>finalTopicOrder.indexOf(a.topic)-finalTopicOrder.indexOf(b.topic)||finalSectionOrder.indexOf(a.section)-finalSectionOrder.indexOf(b.section));
-// Keep the earliest chapter's copy only when both prompt and answer match exactly.
+// Reviewed equivalent wording shares a key; distinct meanings keep separate cards.
+const finalVocabularyAliases=new Map([
+ [['ἀποφεύγω','I flee away or escape'],['ἀποφεύγω','I flee away; escape']],
+ [['τύπτω','I strike or hit'],['τύπτω','I strike; hit']],
+ [['ἐπί + dative / accusative','Dative: on or upon. Accusative: at, against, or onto.'],['ἐπί + dative / accusative','upon; on (+ dative); at; against (+ accusative)']],
+ [['ἀφικνέομαι','I arrive. With εἰς + accusative: I arrive at.'],['ἀφικνέομαι','I arrive; + εἰς + accusative: arrive at']],
+ [['ἡγέομαι + dative','I lead'],['ἡγέομαι + dat.','I lead']]
+].map(([duplicate,original])=>[JSON.stringify(duplicate),JSON.stringify(original)]));
 const finalVocabularySeen=new Set();
 for(const card of finalCards.filter(c=>c.topic==='vocab')){
- const key=JSON.stringify([card.front,card.back]);
+ const pair=JSON.stringify([card.front,card.back]);
+ const key=finalVocabularyAliases.get(pair)||pair;
  if(finalVocabularySeen.has(key))finalCards.splice(finalCards.indexOf(card),1);
  else finalVocabularySeen.add(key);
 }
